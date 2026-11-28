@@ -81,6 +81,10 @@ for defaults. Every flag is checked against this file and RESULTS.md by a test.
 - Defrag (suites 1b, 2): `-restart` (seconds, default 60), `-grace` (eviction
   grace seconds, default 0), `-restart-sweep` and `-grace-sweep` (suite 1b
   crosses them; `make sweep-defrag`).
+- `gpudefrag-sim breakeven -in results/sweep-defrag/report.md` reads a sweep
+  report and prints, per defrag variant and grace period, the smallest swept
+  restart time at which defrag stops beating its no-defrag baseline on mean
+  allocation (linear interpolation; `n/a` if it wins at every swept value).
 
 ## How it works
 
