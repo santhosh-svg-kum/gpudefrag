@@ -64,6 +64,16 @@ type Config struct {
 	// ConflictBackoff delays the next session after a bind conflict (default 1s).
 	ConflictBackoff float64
 	Defrag          *DefragConfig
+	// Provision, when non-nil, requests a node for each pending pod that fits
+	// nowhere (and that a template node could hold). nil = off.
+	Provision *ProvisionConfig
+}
+
+// ProvisionConfig drives a FixedLatency provisioner inside Run. Provisioned
+// nodes are copies of Nodes[0] and are never released in this version.
+type ProvisionConfig struct {
+	Latency float64 // seconds from request to ready
+	Cap     int     // max pending + active provisioned nodes (0 = unlimited)
 }
 
 type Result struct {
@@ -78,6 +88,7 @@ type Result struct {
 	Sessions          int
 	SolveWall         []time.Duration
 	Defrag            DefragStats
+	Provisioned       int // nodes provisioned (became ready) during the run
 }
 
 type job struct {
@@ -108,6 +119,8 @@ type state struct {
 	lastT      float64
 	allocInt   float64
 	lastDefrag float64
+	prov       Provisioner
+	baseMilli  int64 // allocation denominator: capacity before provisioning
 }
 
 func Run(cfg Config) Result {
@@ -124,6 +137,16 @@ func Run(cfg Config) Result {
 		cfg.ConflictBackoff = 1
 	}
 	s := &state{cfg: cfg, c: sim.NewCluster(cfg.Nodes), lastDefrag: math.Inf(-1), lastT: cfg.MeasureFrom}
+	s.baseMilli = s.c.TotalGpuMilli()
+	if cfg.Provision != nil && len(cfg.Nodes) > 0 {
+		tpl := cfg.Nodes[0]
+		s.prov = &FixedLatency{Latency: cfg.Provision.Latency, Cap: cfg.Provision.Cap,
+			Template: func(name string) *model.NodeRes {
+				n := tpl.Copy()
+				n.Name = name
+				return n
+			}}
+	}
 	if n := len(cfg.Jobs); n > 0 {
 		s.horizon = cfg.Jobs[n-1].Arrive
 	}
@@ -141,7 +164,7 @@ func Run(cfg Config) Result {
 	s.eng.Run(s.horizon + cfg.DrainLimit)
 	s.account()
 	if w := s.horizon - cfg.MeasureFrom; w > 0 {
-		s.res.AllocTimeAvg = s.allocInt / (w * float64(s.c.TotalGpuMilli()))
+		s.res.AllocTimeAvg = s.allocInt / (w * float64(s.baseMilli))
 	}
 	s.res.PendingByGpus = map[int]int{}
 	for _, j := range s.pending {
@@ -208,6 +231,7 @@ func (s *state) session() {
 	}
 	if len(batch) == 0 {
 		s.busy = false
+		s.maybeProvision()
 		if s.cfg.Defrag != nil {
 			s.maybeDefrag()
 			s.trigger()
@@ -259,9 +283,42 @@ func (s *state) apply(batch []*job, dec [][]*mip.Choice) {
 	}
 	s.pending = rest
 	s.busy = false
+	s.maybeProvision()
 	if s.cfg.Defrag != nil {
 		s.maybeDefrag()
 	}
+	s.trigger()
+}
+
+// maybeProvision requests one node per pending job that fits nowhere and
+// that the template node could hold, net of requests still in flight.
+func (s *state) maybeProvision() {
+	if s.prov == nil {
+		return
+	}
+	tpl := s.cfg.Nodes[0]
+	blocked := 0
+	for _, j := range s.pending {
+		if res := j.Pod.Res; !s.c.AnyFits(res) && sim.Fits(tpl, res) {
+			blocked++
+		}
+	}
+	for s.prov.Pending() < blocked {
+		now := s.eng.Now()
+		if !s.prov.Request(now) {
+			return
+		}
+		s.eng.Push(now+s.cfg.Provision.Latency, sim.RankCompletion, s.provReady)
+	}
+}
+
+func (s *state) provReady() {
+	s.account()
+	for _, n := range s.prov.Ready(s.eng.Now()) {
+		s.c.AddNode(n)
+		s.res.Provisioned++
+	}
+	s.dirty = true
 	s.trigger()
 }
 

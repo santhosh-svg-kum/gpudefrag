@@ -203,3 +203,51 @@ func TestPendingAtEndBySize(t *testing.T) {
 		t.Fatalf("%v", r.PendingByGpus)
 	}
 }
+
+func provCfg(latency float64, cap int) *ProvisionConfig {
+	return &ProvisionConfig{Latency: latency, Cap: cap}
+}
+
+func TestProvisionBindsBlockedPodAfterLatency(t *testing.T) {
+	jobs := []trace.Job{gpuJob("j1", 0, 1000, 1000), gpuJob("j2", 1, 10, 1000)}
+	base := Config{Nodes: nodes(1), Jobs: jobs, Decider: bestFit(), Batch: 4, Latency: fixed(0)}
+
+	r := Run(base)
+	if !reflect.DeepEqual(r.GpuPendingLatency, []float64{0, 999}) {
+		t.Fatalf("baseline latencies %v", r.GpuPendingLatency)
+	}
+	if r.Provisioned != 0 {
+		t.Fatalf("provisioned %d without flag", r.Provisioned)
+	}
+
+	base.Provision = provCfg(50, 0)
+	r = Run(base)
+	if !reflect.DeepEqual(r.GpuPendingLatency, []float64{0, 50}) {
+		t.Fatalf("latencies %v", r.GpuPendingLatency)
+	}
+	if r.Provisioned != 1 || r.Unplaced != 0 {
+		t.Fatalf("provisioned %d unplaced %d", r.Provisioned, r.Unplaced)
+	}
+}
+
+func TestProvisionDoesNotOverRequestAndHonorsCap(t *testing.T) {
+	jobs := []trace.Job{gpuJob("j1", 0, 1000, 1000), gpuJob("j2", 1, 10, 1000), gpuJob("j3", 2, 10, 1000)}
+	cfg := Config{Nodes: nodes(1), Jobs: jobs, Decider: bestFit(), Batch: 4, Latency: fixed(0), Provision: provCfg(50, 0)}
+	if r := Run(cfg); r.Provisioned != 2 {
+		t.Fatalf("one node per blocked pod: provisioned %d", r.Provisioned)
+	}
+	cfg.Provision = provCfg(50, 1)
+	r := Run(cfg)
+	if r.Provisioned != 1 {
+		t.Fatalf("cap 1: provisioned %d", r.Provisioned)
+	}
+}
+
+func TestProvisionSkipsPodsTheTemplateCannotHold(t *testing.T) {
+	big := gpuJob("big", 0, 10, 1000)
+	big.Pod.Res.GpuNum = 8
+	r := Run(Config{Nodes: nodes(2), Jobs: []trace.Job{big}, Decider: bestFit(), Batch: 4, Latency: fixed(0), Provision: provCfg(5, 0)})
+	if r.Provisioned != 0 || r.Unplaced != 1 {
+		t.Fatalf("provisioned %d unplaced %d", r.Provisioned, r.Unplaced)
+	}
+}
