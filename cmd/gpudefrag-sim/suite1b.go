@@ -73,6 +73,7 @@ func runSuite1b(args []string) error {
 	addr := fs.String("solver", "", "solver address (default: start one locally)")
 	restart := fs.Float64("restart", 60, "seconds a migrated pod spends restarting under +defrag variants")
 	grace := fs.Float64("grace", 0, "eviction grace period in seconds: victims hold resources and the blocked pod binds this much later under +defrag variants")
+	provLatency := fs.Float64("provision-latency", 0, "seconds to provision a node (a copy of the first node) for each pending pod that fits nowhere; 0 = off (no behavior change)")
 	restartSweep := fs.String("restart-sweep", "", "comma-separated restart times (e.g. 60,300,900): run each +defrag variant once per value (overrides -restart)")
 	graceSweep := fs.String("grace-sweep", "", "comma-separated grace periods (e.g. 0,30): crossed with -restart-sweep, one run per +defrag variant per cell (overrides -grace)")
 	fs.Parse(args)
@@ -136,6 +137,7 @@ func runSuite1b(args []string) error {
 				n := int(workload.ArrivalRate(base, capMilli, j.load, maxDur.Seconds()) * window)
 				arrivals := workload.Synthesize(rand.New(rand.NewSource(j.seed)), base, capMilli, j.load, n, maxDur.Seconds())
 				cfg := timed.Config{Nodes: nodes, Jobs: arrivals, Batch: *batch, MeasureFrom: warm.Seconds(), DrainLimit: 1}
+				cfg.Provision = provisionConfig(*provLatency)
 				vname, rst, grc := splitVariant(j.variant, *restart, *grace)
 				name, defrag := strings.CutSuffix(vname, "+defrag")
 				var pl *mip.Placer

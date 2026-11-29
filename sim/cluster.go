@@ -27,6 +27,15 @@ func NewCluster(nodes []*model.NodeRes) *Cluster {
 	return c
 }
 
+// AddNode appends n (as given, not copied) and returns its index. Indices of
+// existing nodes are unchanged.
+func (c *Cluster) AddNode(n *model.NodeRes) int {
+	c.Nodes = append(c.Nodes, n)
+	c.totalGpus += int64(n.GpuNum())
+	c.usedMilli += int64(n.GpuNum())*model.Milli - n.TotalGpuLeft()
+	return len(c.Nodes) - 1
+}
+
 func (c *Cluster) TotalGpus() int64     { return c.totalGpus }
 func (c *Cluster) TotalGpuMilli() int64 { return c.totalGpus * model.Milli }
 func (c *Cluster) UsedGpuMilli() int64  { return c.usedMilli }
