@@ -24,17 +24,20 @@ import (
 )
 
 type run1b struct {
-	Variant    string  `json:"variant"`
-	Load       float64 `json:"load"`
-	Seed       int64   `json:"seed"`
-	P50, P95   float64 // GPU pending latency, seconds
-	P99        float64
-	Alloc      float64     `json:"alloc_pct"`
-	Unplaced   int         `json:"unplaced"`
-	PendingBy  map[int]int `json:"pending_by_gpus"`
-	Conflicts  int         `json:"bind_conflicts"`
-	Plans      int         `json:"defrag_plans"`
-	Migrations int         `json:"migrations"`
+	ProvisionOn bool    `json:"provision_on,omitempty"`
+	Provisioned int     `json:"provisioned,omitempty"`
+	ProvNodeSec float64 `json:"provisioned_node_seconds,omitempty"`
+	Variant     string  `json:"variant"`
+	Load        float64 `json:"load"`
+	Seed        int64   `json:"seed"`
+	P50, P95    float64 // GPU pending latency, seconds
+	P99         float64
+	Alloc       float64     `json:"alloc_pct"`
+	Unplaced    int         `json:"unplaced"`
+	PendingBy   map[int]int `json:"pending_by_gpus"`
+	Conflicts   int         `json:"bind_conflicts"`
+	Plans       int         `json:"defrag_plans"`
+	Migrations  int         `json:"migrations"`
 	// Defrag RPC wall time (ms, per run) and solver status counts.
 	DefragRPCP50     float64        `json:"defrag_rpc_p50_ms"`
 	DefragRPCP99     float64        `json:"defrag_rpc_p99_ms"`
@@ -173,6 +176,7 @@ func runSuite1b(args []string) error {
 					Alloc: 100 * r.AllocTimeAvg, Unplaced: r.Unplaced, PendingBy: r.PendingByGpus, Conflicts: r.BindConflicts,
 					Plans: r.Defrag.Plans, Migrations: r.Defrag.Migrations, LostGpuH: r.Defrag.LostGpuSec / 3600,
 					Rejected: r.Defrag.Rejected, SolveP99: pctl(r.SolveWall, 0.99), WallS: time.Since(t0).Seconds()}
+				res.ProvisionOn, res.Provisioned, res.ProvNodeSec = cfg.Provision != nil, r.Provisioned, r.ProvisionedNodeSeconds
 				if dfr != nil {
 					st := dfr.Stats()
 					res.DefragRPCP50, res.DefragRPCP99, res.DefragStatus = pctl(st.RPCWall, 0.5), pctl(st.RPCWall, 0.99), st.Status
@@ -221,7 +225,7 @@ func runSuite1b(args []string) error {
 	if err := os.WriteFile(filepath.Join(*out, "runs.json"), b, 0o644); err != nil {
 		return err
 	}
-	desc := fmt.Sprintf("%d of %d openb GPU nodes (stratified by GPU type and count); Poisson arrivals at the given offered GPU load; (pod, duration) pairs resampled from openb with durations capped at %s; %s warm-up excluded, metrics over the next %s", len(nodes), len(allNodes), *maxDur, *warm, *measure) + budgetNote(*budgetMs)
+	desc := fmt.Sprintf("%d of %d openb GPU nodes (stratified by GPU type and count); Poisson arrivals at the given offered GPU load; (pod, duration) pairs resampled from openb with durations capped at %s; %s warm-up excluded, metrics over the next %s", len(nodes), len(allNodes), *maxDur, *warm, *measure) + budgetNote(*budgetMs) + provisionNote(*provLatency)
 	report := suite1bReport(vs, ls, runs, *seedLo, *seedHi, desc)
 	fmt.Print(report)
 	return os.WriteFile(filepath.Join(*out, "report.md"), []byte(report), 0o644)
@@ -319,6 +323,7 @@ func suite1bReport(vs []string, ls []float64, runs []run1b, lo, hi int64, desc s
 			}
 		}
 		b.WriteString("\n")
+		b.WriteString(provisionTable(vs, l, runs))
 	}
 	return b.String()
 }

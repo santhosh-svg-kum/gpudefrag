@@ -64,7 +64,7 @@ Task 2c from week 1 stays open: it needs a `make suite1a` re-run on hardware tha
 - [x] 1. Docs-flag test tightening: make `TestFlagsDocumented` also fail when README documents a `-flag` that no subcommand registers (stale docs). Fix any stale mentions it finds. (Done; no stale mentions were found.)
 - [x] 2. Break-even CLI: a `gpudefrag-sim breakeven -in results/sweep-defrag/report.md` subcommand that prints the break-even restart time using the existing pure function. Tests on a fixture table.
 - [x] 3. Provisioner in timed sim, part 1: wire `timed.Provisioner` into the timed simulator behind `-provision-latency` (default 0 = off, no behavior change). Test that a blocked pod binds on a provisioned node after the latency.
-- [ ] 4. Provisioner in timed sim, part 2: report provisioned node-seconds in the suite 1b report when the flag is on. Tests for the accounting and header note.
+- [x] 4. Provisioner in timed sim, part 2: report provisioned node-seconds in the suite 1b report when the flag is on. Tests for the accounting and header note.
 - [ ] 5. Blocked-pod grouping consumer: use the grouping function from week 5 to cap provisioned nodes per group (one node per group of blocked pods that share candidates) in the fake provisioner path. Tests.
 - [ ] 6. Pattern-generation profile: add a `-profile-batches N` option to suite 1a that prints per-phase mean time for the first N batches, with a test on the formatting. Docs-only numbers are not published.
 - [ ] 7. Model-build in Go design note: `docs/design/notes/` entry sketching building the CP-SAT model in Go versus Python (what the proto keeps, what moves, benchmarking plan). Docs only.
