@@ -89,6 +89,9 @@ type Result struct {
 	SolveWall         []time.Duration
 	Defrag            DefragStats
 	Provisioned       int // nodes provisioned (became ready) during the run
+	// ProvisionedNodeSeconds is the billed time of provisioned nodes, from
+	// request to the last simulated event (nodes are never released).
+	ProvisionedNodeSeconds float64
 }
 
 type job struct {
@@ -165,6 +168,9 @@ func Run(cfg Config) Result {
 	s.account()
 	if w := s.horizon - cfg.MeasureFrom; w > 0 {
 		s.res.AllocTimeAvg = s.allocInt / (w * float64(s.baseMilli))
+	}
+	if s.prov != nil {
+		s.res.ProvisionedNodeSeconds = s.prov.NodeSeconds(s.eng.Now())
 	}
 	s.res.PendingByGpus = map[int]int{}
 	for _, j := range s.pending {

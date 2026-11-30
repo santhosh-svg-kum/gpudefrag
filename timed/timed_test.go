@@ -251,3 +251,17 @@ func TestProvisionSkipsPodsTheTemplateCannotHold(t *testing.T) {
 		t.Fatalf("provisioned %d unplaced %d", r.Provisioned, r.Unplaced)
 	}
 }
+
+func TestProvisionedNodeSecondsBilledFromRequest(t *testing.T) {
+	jobs := []trace.Job{gpuJob("j1", 0, 1000, 1000), gpuJob("j2", 1, 10, 1000)}
+	base := Config{Nodes: nodes(1), Jobs: jobs, Decider: bestFit(), Batch: 4, Latency: fixed(0)}
+	if r := Run(base); r.ProvisionedNodeSeconds != 0 {
+		t.Fatalf("off: %v node-seconds", r.ProvisionedNodeSeconds)
+	}
+	base.Provision = provCfg(50, 0)
+	r := Run(base)
+	// Requested at t=1 when j2 arrives; the run's last event is j1's end at 1000.
+	if r.Provisioned != 1 || r.ProvisionedNodeSeconds != 999 {
+		t.Fatalf("provisioned %d, node-seconds %v, want 1 and 999", r.Provisioned, r.ProvisionedNodeSeconds)
+	}
+}
