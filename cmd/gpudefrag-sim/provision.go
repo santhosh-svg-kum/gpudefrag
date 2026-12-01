@@ -9,20 +9,24 @@ import (
 
 // provisionConfig maps -provision-latency to the timed simulator's setting;
 // a latency of 0 or less leaves provisioning off.
-func provisionConfig(latency float64) *timed.ProvisionConfig {
+func provisionConfig(latency float64, groupCap bool) *timed.ProvisionConfig {
 	if latency <= 0 {
 		return nil
 	}
-	return &timed.ProvisionConfig{Latency: latency}
+	return &timed.ProvisionConfig{Latency: latency, GroupCap: groupCap}
 }
 
 // provisionNote is the report-header sentence for -provision-latency; empty
 // when provisioning is off.
-func provisionNote(latency float64) string {
+func provisionNote(latency float64, groupCap bool) string {
 	if latency <= 0 {
 		return ""
 	}
-	return fmt.Sprintf(". Node provisioning is ON: %.0f s latency, one copy of the first node per pending pod that fits nowhere, nodes never released (extra capacity is excluded from the allocation denominator)", latency)
+	per := "pending pod that fits nowhere"
+	if groupCap {
+		per = "group of pending pods that fit nowhere and share candidate nodes (-provision-group-cap)"
+	}
+	return fmt.Sprintf(". Node provisioning is ON: %.0f s latency, one copy of the first node per %s, nodes never released (extra capacity is excluded from the allocation denominator)", latency, per)
 }
 
 // provisionTable reports nodes provisioned and billed node-seconds for the

@@ -265,3 +265,27 @@ func TestProvisionedNodeSecondsBilledFromRequest(t *testing.T) {
 		t.Fatalf("provisioned %d, node-seconds %v, want 1 and 999", r.Provisioned, r.ProvisionedNodeSeconds)
 	}
 }
+
+func TestProvisionGroupCapOneNodePerSharedGroup(t *testing.T) {
+	// One 2-GPU node with 400 milli free on each device. Two 700 pods fit no
+	// single device but share the node as a candidate once consolidated, so
+	// they form one group; the template node holds both.
+	jobs := []trace.Job{gpuJob("j1", 0, 1000, 600), gpuJob("j2", 0, 1000, 600), gpuJob("j3", 2, 10, 700), gpuJob("j4", 3, 10, 700)}
+	cfg := Config{Nodes: nodes(2), Jobs: jobs, Decider: bestFit(), Batch: 4, Latency: fixed(0), Provision: provCfg(50, 0)}
+	if r := Run(cfg); r.Provisioned != 2 {
+		t.Fatalf("default: one node per blocked pod, provisioned %d", r.Provisioned)
+	}
+	cfg.Provision = &ProvisionConfig{Latency: 50, GroupCap: true}
+	r := Run(cfg)
+	if r.Provisioned != 1 || r.Unplaced != 0 {
+		t.Fatalf("group cap: provisioned %d unplaced %d", r.Provisioned, r.Unplaced)
+	}
+}
+
+func TestProvisionGroupCapDisjointPodsStillGetOneEachNode(t *testing.T) {
+	jobs := []trace.Job{gpuJob("j1", 0, 1000, 1000), gpuJob("j2", 1, 10, 1000), gpuJob("j3", 2, 10, 1000)}
+	cfg := Config{Nodes: nodes(1), Jobs: jobs, Decider: bestFit(), Batch: 4, Latency: fixed(0), Provision: &ProvisionConfig{Latency: 50, GroupCap: true}}
+	if r := Run(cfg); r.Provisioned != 2 {
+		t.Fatalf("no shared candidates: provisioned %d", r.Provisioned)
+	}
+}
