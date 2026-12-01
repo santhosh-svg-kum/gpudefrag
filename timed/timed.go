@@ -74,6 +74,10 @@ type Config struct {
 type ProvisionConfig struct {
 	Latency float64 // seconds from request to ready
 	Cap     int     // max pending + active provisioned nodes (0 = unlimited)
+	// GroupCap requests one node per group of blocked pods that share
+	// candidate nodes (mip.GroupBlocked) instead of one per blocked pod.
+	// false = current behavior.
+	GroupCap bool
 }
 
 type Result struct {
@@ -304,10 +308,15 @@ func (s *state) maybeProvision() {
 	}
 	tpl := s.cfg.Nodes[0]
 	blocked := 0
+	var blockedRes []model.PodRes
 	for _, j := range s.pending {
 		if res := j.Pod.Res; !s.c.AnyFits(res) && sim.Fits(tpl, res) {
 			blocked++
+			blockedRes = append(blockedRes, res)
 		}
+	}
+	if s.cfg.Provision.GroupCap && blocked > 0 {
+		blocked = len(mip.GroupBlocked(s.c, blockedRes, nil))
 	}
 	for s.prov.Pending() < blocked {
 		now := s.eng.Now()
