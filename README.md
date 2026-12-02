@@ -73,6 +73,7 @@ for defaults. Every flag is checked against this file and RESULTS.md by a test.
   `-solver-procs` (local solver processes, round-robined),
   `-solver-budget-ms` (CP-SAT limit per batch, default 500).
 - Suite 1a: `-budget-sweep` (one row per budget).
+- Suite 1a: `-profile-batches N` (mean time of each solve stage over each run's first N batches).
 - Suite 1b: `-loads`, `-cluster-frac`, `-max-dur`, `-warmup`, `-measure`, `-batch`.
 - Suite 2: `-cluster`, `-compress`, `-windows`, `-domain`, `-batch`.
 - Objective (suites 1b, 2): `-obj-gpu-weight`, `-idle-weight`, `-warm-best`

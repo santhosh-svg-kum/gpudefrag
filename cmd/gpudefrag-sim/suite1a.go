@@ -84,6 +84,7 @@ type runSummary struct {
 	SolveP50     float64                  `json:"solve_p50_ms"`
 	SolveP99     float64                  `json:"solve_p99_ms"`
 	Stages       map[string]stageTime     `json:"solve_stages_ms,omitempty"`
+	Profile      map[string]float64       `json:"first_batches_mean_ms,omitempty"`
 	Solved       int                      `json:"solved_batches,omitempty"`
 	BudgetHit    int                      `json:"budget_hit_batches,omitempty"`
 	NoSolution   int                      `json:"timeout_no_solution_batches,omitempty"`
@@ -105,7 +106,11 @@ func runSuite1a(args []string) error {
 	addr := fs.String("solver", "", "solver address (default: start one locally)")
 	budgetMs := fs.Int("solver-budget-ms", defaultBudgetMs, "CP-SAT time limit per batch in ms for gpudefrag variants without an explicit t= option")
 	budgetSweep := fs.String("budget-sweep", "", "comma-separated CP-SAT time limits in ms (e.g. 250,500,1000,2000): run each gpudefrag variant without t= once per value and add a budget sweep table")
+	profileBatches := fs.Int("profile-batches", 0, "if > 0, add a section with the mean time of each solve stage over each run's first N solved batches")
 	fs.Parse(args)
+	if *profileBatches < 0 {
+		return fmt.Errorf("-profile-batches must be >= 0, got %d", *profileBatches)
+	}
 	if *budgetMs <= 0 {
 		return fmt.Errorf("-solver-budget-ms must be positive, got %d", *budgetMs)
 	}
@@ -191,6 +196,7 @@ func runSuite1a(args []string) error {
 					s.Improved, s.Batches, s.Fallbacks = pl.Stats.Improved, pl.Stats.Batches, pl.Stats.Fallbacks
 					s.SolveP50, s.SolveP99 = pctl(pl.Stats.SolveWall, 0.5), pctl(pl.Stats.SolveWall, 0.99)
 					s.Stages = stageTimes(pl.Stats)
+					s.Profile = firstBatchMeans(pl.Stats, *profileBatches)
 					s.Solved, s.BudgetHit = pl.Stats.Solved, pl.Stats.BudgetHit
 					s.NoSolution, s.StatusOther = pl.Stats.NoSolution, pl.Stats.StatusOther
 					s.ByHint = pl.Stats.ByHint
@@ -225,6 +231,7 @@ func runSuite1a(args []string) error {
 	if *budgetSweep != "" {
 		report += budgetSweepSection(vs, results)
 	}
+	report += profileSection(vs, results, *profileBatches)
 	fmt.Print(report)
 	return os.WriteFile(filepath.Join(*out, "report.md"), []byte(report), 0o644)
 }
@@ -354,6 +361,64 @@ func stageTimes(s mip.Stats) map[string]stageTime {
 	}
 	return map[string]stageTime{"pattern gen": st(s.PatternWall), "rpc": st(s.RPCWall), "solver": st(s.SolverWall),
 		"build": st(build), "search": st(s.SearchWall)}
+}
+
+// firstBatchMeans is the mean (ms) of each solve stage over the first n
+// recorded batches (all of them if fewer); nil when n <= 0 or nothing was
+// recorded. Early batches see the emptiest cluster, so their cost differs
+// from the p50/p99 over the whole run.
+func firstBatchMeans(s mip.Stats, n int) map[string]float64 {
+	if n <= 0 || len(s.SolverWall) == 0 && len(s.RPCWall) == 0 && len(s.PatternWall) == 0 {
+		return nil
+	}
+	mean := func(d []time.Duration) float64 {
+		d = d[:min(n, len(d))]
+		if len(d) == 0 {
+			return 0
+		}
+		var t time.Duration
+		for _, x := range d {
+			t += x
+		}
+		return float64(t) / float64(len(d)) / float64(time.Millisecond)
+	}
+	solver, search := mean(s.SolverWall), mean(s.SearchWall)
+	return map[string]float64{"pattern gen": mean(s.PatternWall), "rpc": mean(s.RPCWall),
+		"solver": solver, "build": max(solver-search, 0), "search": search}
+}
+
+// profileSection reports, per variant, each stage's mean (ms) over the first
+// n batches, averaged across seeds. Empty when n <= 0 or nothing was recorded.
+func profileSection(vs []variant, results map[string][]runSummary, n int) string {
+	if n <= 0 {
+		return ""
+	}
+	var b strings.Builder
+	for _, v := range vs {
+		sum, runs := map[string]float64{}, 0
+		for _, r := range results[v.Name] {
+			if len(r.Profile) == 0 {
+				continue
+			}
+			runs++
+			for k, x := range r.Profile {
+				sum[k] += x
+			}
+		}
+		if runs == 0 {
+			continue
+		}
+		if b.Len() == 0 {
+			fmt.Fprintf(&b, "\n## Solve-time profile, first %d batches (mean ms, over seeds)\n\n", n)
+			fmt.Fprintf(&b, "| variant | %s |\n|---|%s\n", strings.Join(solveStages, " | "), strings.Repeat("---|", len(solveStages)))
+		}
+		fmt.Fprintf(&b, "| %s |", v.Name)
+		for _, k := range solveStages {
+			fmt.Fprintf(&b, " %.0f |", sum[k]/float64(runs))
+		}
+		b.WriteString("\n")
+	}
+	return b.String()
 }
 
 // breakdownSection reports each solve stage's p50 / p99 (ms), the worst
