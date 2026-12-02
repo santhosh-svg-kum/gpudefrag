@@ -124,3 +124,39 @@ func TestHintSection(t *testing.T) {
 		t.Fatalf("w=1 not parsed: %+v %v", v, err)
 	}
 }
+
+func TestFirstBatchMeansAndProfileSection(t *testing.T) {
+	ms := func(ns ...int) []time.Duration {
+		var d []time.Duration
+		for _, n := range ns {
+			d = append(d, time.Duration(n)*time.Millisecond)
+		}
+		return d
+	}
+	s := mip.Stats{PatternWall: ms(10, 30, 900), RPCWall: ms(100, 200, 900), SolverWall: ms(90, 190, 900), SearchWall: ms(70, 150, 900)}
+	m := firstBatchMeans(s, 2)
+	if m["pattern gen"] != 20 || m["rpc"] != 150 || m["solver"] != 140 || m["build"] != 30 || m["search"] != 110 {
+		t.Fatalf("%+v", m)
+	}
+	if got := firstBatchMeans(s, 10)["pattern gen"]; got != (10+30+900)/3.0 {
+		t.Fatalf("n beyond length must use all batches, got %v", got)
+	}
+	if firstBatchMeans(s, 0) != nil || firstBatchMeans(mip.Stats{}, 5) != nil {
+		t.Fatal("expected nil without n or data")
+	}
+	vs := []variant{{Name: "FGD"}, {Name: "gpudefrag:b=16:t=500ms"}}
+	res := map[string][]runSummary{
+		"FGD": {{Seed: 42}},
+		"gpudefrag:b=16:t=500ms": {
+			{Seed: 42, Profile: map[string]float64{"pattern gen": 20, "rpc": 150, "solver": 140, "build": 30, "search": 110}},
+			{Seed: 43, Profile: map[string]float64{"pattern gen": 40, "rpc": 250, "solver": 240, "build": 50, "search": 190}},
+		},
+	}
+	rep := profileSection(vs, res, 2)
+	if !strings.Contains(rep, "first 2 batches") || !strings.Contains(rep, "| gpudefrag:b=16:t=500ms | 30 | 200 | 190 | 40 | 150 |") {
+		t.Fatalf("bad profile:\n%s", rep)
+	}
+	if strings.Contains(rep, "| FGD |") || profileSection(vs, res, 0) != "" {
+		t.Fatalf("unexpected rows or section:\n%s", rep)
+	}
+}
