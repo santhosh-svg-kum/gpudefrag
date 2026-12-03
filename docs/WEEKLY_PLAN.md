@@ -67,4 +67,16 @@ Task 2c from week 1 stays open: it needs a `make suite1a` re-run on hardware tha
 - [x] 4. Provisioner in timed sim, part 2: report provisioned node-seconds in the suite 1b report when the flag is on. Tests for the accounting and header note.
 - [x] 5. Blocked-pod grouping consumer: use the grouping function from week 5 to cap provisioned nodes per group (one node per group of blocked pods that share candidates) in the fake provisioner path. Tests.
 - [x] 6. Pattern-generation profile: add a `-profile-batches N` option to suite 1a that prints per-phase mean time for the first N batches, with a test on the formatting. Docs-only numbers are not published.
-- [ ] 7. Model-build in Go design note: `docs/design/notes/` entry sketching building the CP-SAT model in Go versus Python (what the proto keeps, what moves, benchmarking plan). Docs only.
+- [x] 7. Model-build in Go design note: `docs/design/notes/` entry sketching building the CP-SAT model in Go versus Python (what the proto keeps, what moves, benchmarking plan). Docs only.
+
+## Week 7
+
+Task 2c from week 1 stays open: it needs a `make suite1a` re-run on hardware that reproduces the published table.
+
+- [ ] 1. Build-share check: a pure function and `gpudefrag-sim` option that, from the suite 1a `mip.Stats`, reports the fraction of solve wall time spent in model build (`wall_s - search_wall_s`), as the first gate in the model-build-in-Go note. Table-driven tests; no numbers published.
+- [ ] 2. Request recorder: `-record-requests DIR` (default off) writes each `PlaceRequest` as a binary proto file so requests can be replayed against solver variants. Test that a recorded file round-trips.
+- [ ] 3. Replay tool: `gpudefrag-sim replay -dir DIR` sends recorded requests to the configured solver and prints objective and status per request. Test with a fake solver.
+- [ ] 4. Equivalence checker: compare two replay outputs and report objective or assignment differences (for deterministic runs). Pure function with tests for equal, objective-differs and assignment-differs cases.
+- [ ] 5. Solver fallback accounting: show in the suite 1a report the share of batches that fell back to the hint per budget in a single table row (reuse `mip.Stats` counts). Formatting tests.
+- [ ] 6. KWOK v2 design note: `docs/design/notes/` entry sketching a Kubernetes scheduler plugin evaluated on KWOK (what extension points, how the Go placer is called, what is measured). Docs only.
+- [ ] 7. Known-simplifications audit: add a test that each "Known simplifications" bullet in docs/RESULTS.md that names a flag mentions a flag that exists, and fix any drift.
