@@ -81,16 +81,20 @@ type runSummary struct {
 	Improved     int       `json:"improved_batches"`
 	Batches      int       `json:"batches"`
 	Fallbacks    map[string]int
-	SolveP50     float64                  `json:"solve_p50_ms"`
-	SolveP99     float64                  `json:"solve_p99_ms"`
-	Stages       map[string]stageTime     `json:"solve_stages_ms,omitempty"`
-	Profile      map[string]float64       `json:"first_batches_mean_ms,omitempty"`
-	Solved       int                      `json:"solved_batches,omitempty"`
-	BudgetHit    int                      `json:"budget_hit_batches,omitempty"`
-	NoSolution   int                      `json:"timeout_no_solution_batches,omitempty"`
-	StatusOther  int                      `json:"other_status_fallback_batches,omitempty"`
-	ByHint       map[string]mip.HintStats `json:"by_hint,omitempty"`
-	WallS        float64                  `json:"wall_s"`
+	SolveP50     float64              `json:"solve_p50_ms"`
+	SolveP99     float64              `json:"solve_p99_ms"`
+	Stages       map[string]stageTime `json:"solve_stages_ms,omitempty"`
+	Profile      map[string]float64   `json:"first_batches_mean_ms,omitempty"`
+	// BuildShare is the fraction of solver wall time spent building the model
+	// (valid when HasBuildShare).
+	BuildShare    float64                  `json:"build_share,omitempty"`
+	HasBuildShare bool                     `json:"has_build_share,omitempty"`
+	Solved        int                      `json:"solved_batches,omitempty"`
+	BudgetHit     int                      `json:"budget_hit_batches,omitempty"`
+	NoSolution    int                      `json:"timeout_no_solution_batches,omitempty"`
+	StatusOther   int                      `json:"other_status_fallback_batches,omitempty"`
+	ByHint        map[string]mip.HintStats `json:"by_hint,omitempty"`
+	WallS         float64                  `json:"wall_s"`
 }
 
 func runSuite1a(args []string) error {
@@ -107,6 +111,7 @@ func runSuite1a(args []string) error {
 	budgetMs := fs.Int("solver-budget-ms", defaultBudgetMs, "CP-SAT time limit per batch in ms for gpudefrag variants without an explicit t= option")
 	budgetSweep := fs.String("budget-sweep", "", "comma-separated CP-SAT time limits in ms (e.g. 250,500,1000,2000): run each gpudefrag variant without t= once per value and add a budget sweep table")
 	profileBatches := fs.Int("profile-batches", 0, "if > 0, add a section with the mean time of each solve stage over each run's first N solved batches")
+	showBuildShare := fs.Bool("build-share", false, "add a section with the share of solver wall time spent building the CP-SAT model (gate for moving model build to Go)")
 	fs.Parse(args)
 	if *profileBatches < 0 {
 		return fmt.Errorf("-profile-batches must be >= 0, got %d", *profileBatches)
@@ -197,6 +202,7 @@ func runSuite1a(args []string) error {
 					s.SolveP50, s.SolveP99 = pctl(pl.Stats.SolveWall, 0.5), pctl(pl.Stats.SolveWall, 0.99)
 					s.Stages = stageTimes(pl.Stats)
 					s.Profile = firstBatchMeans(pl.Stats, *profileBatches)
+					s.BuildShare, s.HasBuildShare = buildShare(pl.Stats)
 					s.Solved, s.BudgetHit = pl.Stats.Solved, pl.Stats.BudgetHit
 					s.NoSolution, s.StatusOther = pl.Stats.NoSolution, pl.Stats.StatusOther
 					s.ByHint = pl.Stats.ByHint
@@ -232,6 +238,9 @@ func runSuite1a(args []string) error {
 		report += budgetSweepSection(vs, results)
 	}
 	report += profileSection(vs, results, *profileBatches)
+	if *showBuildShare {
+		report += buildShareSection(vs, results)
+	}
 	fmt.Print(report)
 	return os.WriteFile(filepath.Join(*out, "report.md"), []byte(report), 0o644)
 }
@@ -385,6 +394,48 @@ func firstBatchMeans(s mip.Stats, n int) map[string]float64 {
 	solver, search := mean(s.SolverWall), mean(s.SearchWall)
 	return map[string]float64{"pattern gen": mean(s.PatternWall), "rpc": mean(s.RPCWall),
 		"solver": solver, "build": max(solver-search, 0), "search": search}
+}
+
+// buildShare returns the fraction of total solver-reported wall time spent
+// building the model (wall minus search, clamped at 0), weighted by batch
+// time. ok is false when no batch recorded both times.
+func buildShare(s mip.Stats) (share float64, ok bool) {
+	var build, total time.Duration
+	for i, w := range s.SolverWall {
+		if i >= len(s.SearchWall) {
+			break
+		}
+		build += max(w-s.SearchWall[i], 0)
+		total += w
+	}
+	if total <= 0 {
+		return 0, false
+	}
+	return float64(build) / float64(total), true
+}
+
+// buildShareSection reports each solver variant's model-build share of solver
+// wall time, averaged over seeds. Empty when no variant recorded it.
+func buildShareSection(vs []variant, results map[string][]runSummary) string {
+	var b strings.Builder
+	for _, v := range vs {
+		var sum float64
+		n := 0
+		for _, r := range results[v.Name] {
+			if r.HasBuildShare {
+				sum += r.BuildShare
+				n++
+			}
+		}
+		if n == 0 {
+			continue
+		}
+		if b.Len() == 0 {
+			b.WriteString("\n## Model-build share of solver wall time (mean over seeds)\n\n| variant | build share |\n|---|---|\n")
+		}
+		fmt.Fprintf(&b, "| %s | %.1f%% |\n", v.Name, 100*sum/float64(n))
+	}
+	return b.String()
 }
 
 // profileSection reports, per variant, each stage's mean (ms) over the first

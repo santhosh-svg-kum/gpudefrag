@@ -1,6 +1,7 @@
 package main
 
 import (
+	"math"
 	"strings"
 	"testing"
 	"time"
@@ -158,5 +159,45 @@ func TestFirstBatchMeansAndProfileSection(t *testing.T) {
 	}
 	if strings.Contains(rep, "| FGD |") || profileSection(vs, res, 0) != "" {
 		t.Fatalf("unexpected rows or section:\n%s", rep)
+	}
+}
+
+func TestBuildShareAndSection(t *testing.T) {
+	ms := func(ns ...int) []time.Duration {
+		var d []time.Duration
+		for _, n := range ns {
+			d = append(d, time.Duration(n)*time.Millisecond)
+		}
+		return d
+	}
+	cases := []struct {
+		name   string
+		s      mip.Stats
+		want   float64
+		wantOK bool
+	}{
+		{"no data", mip.Stats{}, 0, false},
+		{"no search recorded", mip.Stats{SolverWall: ms(100)}, 0, false},
+		{"weighted by wall time", mip.Stats{SolverWall: ms(100, 300), SearchWall: ms(50, 250)}, 100.0 / 400, true},
+		{"search above solver clamps to zero", mip.Stats{SolverWall: ms(100), SearchWall: ms(120)}, 0, true},
+		{"all build", mip.Stats{SolverWall: ms(100), SearchWall: ms(0)}, 1, true},
+	}
+	for _, c := range cases {
+		got, ok := buildShare(c.s)
+		if ok != c.wantOK || math.Abs(got-c.want) > 1e-9 {
+			t.Errorf("%s: got %v,%v want %v,%v", c.name, got, ok, c.want, c.wantOK)
+		}
+	}
+	vs := []variant{{Name: "FGD"}, {Name: "gpudefrag:b=16:t=500ms"}}
+	res := map[string][]runSummary{
+		"FGD":                    {{Seed: 42}},
+		"gpudefrag:b=16:t=500ms": {{Seed: 42, BuildShare: 0.2, HasBuildShare: true}, {Seed: 43, BuildShare: 0.4, HasBuildShare: true}},
+	}
+	rep := buildShareSection(vs, res)
+	if !strings.Contains(rep, "| gpudefrag:b=16:t=500ms | 30.0% |") || strings.Contains(rep, "| FGD |") {
+		t.Fatalf("bad section:\n%s", rep)
+	}
+	if buildShareSection(vs, map[string][]runSummary{"FGD": {{}}}) != "" {
+		t.Fatal("expected empty section without data")
 	}
 }
