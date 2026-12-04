@@ -73,7 +73,7 @@ Task 2c from week 1 stays open: it needs a `make suite1a` re-run on hardware tha
 
 Task 2c from week 1 stays open: it needs a `make suite1a` re-run on hardware that reproduces the published table.
 
-- [ ] 1. Build-share check: a pure function and `gpudefrag-sim` option that, from the suite 1a `mip.Stats`, reports the fraction of solve wall time spent in model build (`wall_s - search_wall_s`), as the first gate in the model-build-in-Go note. Table-driven tests; no numbers published.
+- [x] 1. Build-share check: a pure function and `gpudefrag-sim` option that, from the suite 1a `mip.Stats`, reports the fraction of solve wall time spent in model build (`wall_s - search_wall_s`), as the first gate in the model-build-in-Go note. Table-driven tests; no numbers published.
 - [ ] 2. Request recorder: `-record-requests DIR` (default off) writes each `PlaceRequest` as a binary proto file so requests can be replayed against solver variants. Test that a recorded file round-trips.
 - [ ] 3. Replay tool: `gpudefrag-sim replay -dir DIR` sends recorded requests to the configured solver and prints objective and status per request. Test with a fake solver.
 - [ ] 4. Equivalence checker: compare two replay outputs and report objective or assignment differences (for deterministic runs). Pure function with tests for equal, objective-differs and assignment-differs cases.
