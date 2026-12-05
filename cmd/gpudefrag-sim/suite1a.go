@@ -112,6 +112,7 @@ func runSuite1a(args []string) error {
 	budgetSweep := fs.String("budget-sweep", "", "comma-separated CP-SAT time limits in ms (e.g. 250,500,1000,2000): run each gpudefrag variant without t= once per value and add a budget sweep table")
 	profileBatches := fs.Int("profile-batches", 0, "if > 0, add a section with the mean time of each solve stage over each run's first N solved batches")
 	showBuildShare := fs.Bool("build-share", false, "add a section with the share of solver wall time spent building the CP-SAT model (gate for moving model build to Go)")
+	recordDir := fs.String("record-requests", "", "if set, write every PlaceRequest sent to the solver into this directory as binary proto files (for replay against solver variants)")
 	fs.Parse(args)
 	if *profileBatches < 0 {
 		return fmt.Errorf("-profile-batches must be >= 0, got %d", *profileBatches)
@@ -161,6 +162,11 @@ func runSuite1a(args []string) error {
 			return err
 		}
 		defer client.Close()
+		if *recordDir != "" {
+			if err := client.RecordTo(*recordDir); err != nil {
+				return err
+			}
+		}
 	}
 	cpWorkers := max(1, runtime.NumCPU() / *parallel)
 
