@@ -22,6 +22,8 @@ func main() {
 		err = runSuite1b(os.Args[2:])
 	case "breakeven":
 		err = runBreakEven(os.Args[2:])
+	case "replay":
+		err = runReplay(os.Args[2:])
 	case "suite2":
 		err = runSuite2(os.Args[2:])
 	default:
@@ -34,6 +36,6 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: gpudefrag-sim calib|suite1a|suite1b|suite2|breakeven [flags]")
+	fmt.Fprintln(os.Stderr, "usage: gpudefrag-sim calib|suite1a|suite1b|suite2|breakeven|replay [flags]")
 	os.Exit(2)
 }

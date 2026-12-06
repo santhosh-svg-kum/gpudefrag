@@ -76,6 +76,7 @@ for defaults. Every flag is checked against this file and RESULTS.md by a test.
 - Suite 1a: `-profile-batches N` (mean time of each solve stage over each run's first N batches).
 - Suite 1a: `-build-share` (share of solver wall time spent building the model).
 - Suite 1a: `-record-requests DIR` (write each solver `PlaceRequest` to DIR as a binary proto file; default off).
+- `gpudefrag-sim replay -dir DIR` (send recorded requests to the solver, print status and objective per request; also `-solver`, `-solver-dir`).
 - Suite 1b: `-loads`, `-cluster-frac`, `-max-dur`, `-warmup`, `-measure`, `-batch`.
 - Suite 2: `-cluster`, `-compress`, `-windows`, `-domain`, `-batch`.
 - Objective (suites 1b, 2): `-obj-gpu-weight`, `-idle-weight`, `-warm-best`
