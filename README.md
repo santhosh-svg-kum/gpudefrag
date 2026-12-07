@@ -77,6 +77,7 @@ for defaults. Every flag is checked against this file and RESULTS.md by a test.
 - Suite 1a: `-build-share` (share of solver wall time spent building the model).
 - Suite 1a: `-record-requests DIR` (write each solver `PlaceRequest` to DIR as a binary proto file; default off).
 - `gpudefrag-sim replay -dir DIR` (send recorded requests to the solver, print status and objective per request; also `-solver`, `-solver-dir`).
+- `gpudefrag-sim replay-diff A.txt B.txt` (compare two saved `replay` outputs; prints status, objective and placed-weight differences and exits non-zero if any).
 - Suite 1b: `-loads`, `-cluster-frac`, `-max-dur`, `-warmup`, `-measure`, `-batch`.
 - Suite 2: `-cluster`, `-compress`, `-windows`, `-domain`, `-batch`.
 - Objective (suites 1b, 2): `-obj-gpu-weight`, `-idle-weight`, `-warm-best`
