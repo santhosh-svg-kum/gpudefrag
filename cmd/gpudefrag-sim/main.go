@@ -24,6 +24,8 @@ func main() {
 		err = runBreakEven(os.Args[2:])
 	case "replay":
 		err = runReplay(os.Args[2:])
+	case "replay-diff":
+		err = runReplayDiff(os.Args[2:])
 	case "suite2":
 		err = runSuite2(os.Args[2:])
 	default:
@@ -36,6 +38,6 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: gpudefrag-sim calib|suite1a|suite1b|suite2|breakeven|replay [flags]")
+	fmt.Fprintln(os.Stderr, "usage: gpudefrag-sim calib|suite1a|suite1b|suite2|breakeven|replay|replay-diff [flags]")
 	os.Exit(2)
 }
