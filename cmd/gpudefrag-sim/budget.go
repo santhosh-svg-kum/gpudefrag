@@ -45,6 +45,18 @@ func budgetVariants(vs []string, sweep string) ([]string, error) {
 	return out, nil
 }
 
+// hintFallbacks sums, over seeds, the batches that fell back to the warm-start
+// hint for any reason (rpc, status, invalid) and the total batch count.
+func hintFallbacks(rs []runSummary) (fallbacks, batches int) {
+	for _, r := range rs {
+		for _, n := range r.Fallbacks {
+			fallbacks += n
+		}
+		batches += r.Batches
+	}
+	return
+}
+
 // budgetSweepSection is one row per solver variant: its time limit, mean
 // alloc@130%, and the shares of batches that hit the limit or fell back on
 // solver status, over all seeds. Empty when no variant ran the solver.
@@ -64,8 +76,8 @@ func budgetSweepSection(vs []variant, results map[string][]runSummary) string {
 		}
 		if b.Len() == 0 {
 			fmt.Fprintf(&b, "\n## Solver budget sweep\n\n")
-			fmt.Fprintf(&b, "Per time limit: mean alloc@130%% ± 95%% CI over seeds, batches stopped by the limit (FEASIBLE) of solved, and status fallbacks (timeout without solution or other) as a share of all solver batches.\n\n")
-			fmt.Fprintf(&b, "| variant | budget ms | alloc@130%% | time limit hit / solved | share | fallback share |\n|---|---|---|---|---|---|\n")
+			fmt.Fprintf(&b, "Per time limit: mean alloc@130%% ± 95%% CI over seeds, batches stopped by the limit (FEASIBLE) of solved, status fallbacks (timeout without solution or other) as a share of all solver batches, and the batches that kept the hint after any fallback (rpc, status or invalid response).\n\n")
+			fmt.Fprintf(&b, "| variant | budget ms | alloc@130%% | time limit hit / solved | share | status fallback share | batches that kept the hint (any fallback) | share |\n|---|---|---|---|---|---|---|---|\n")
 		}
 		m, ci := meanCI(a)
 		hitS, fallS := "–", "–"
@@ -75,7 +87,12 @@ func budgetSweepSection(vs []variant, results map[string][]runSummary) string {
 		if solved+fall > 0 {
 			fallS = fmt.Sprintf("%.1f%%", 100*float64(fall)/float64(solved+fall))
 		}
-		fmt.Fprintf(&b, "| %s | %d | %.2f ± %.2f | %d / %d | %s | %s |\n", v.Name, v.Limit.Milliseconds(), m, ci, hit, solved, hitS, fallS)
+		fbN, fbTot := hintFallbacks(results[v.Name])
+		fbS := "–"
+		if fbTot > 0 {
+			fbS = fmt.Sprintf("%.1f%%", 100*float64(fbN)/float64(fbTot))
+		}
+		fmt.Fprintf(&b, "| %s | %d | %.2f ± %.2f | %d / %d | %s | %s | %d / %d | %s |\n", v.Name, v.Limit.Milliseconds(), m, ci, hit, solved, hitS, fallS, fbN, fbTot, fbS)
 	}
 	return b.String()
 }

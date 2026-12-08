@@ -25,6 +25,20 @@ func TestBudgetVariants(t *testing.T) {
 	}
 }
 
+func TestHintFallbackShare(t *testing.T) {
+	rs := []runSummary{
+		{Batches: 10, Fallbacks: map[string]int{"rpc": 1, "status": 2, "invalid": 1}},
+		{Batches: 5},
+	}
+	n, tot := hintFallbacks(rs)
+	if n != 4 || tot != 15 {
+		t.Fatalf("got %d / %d, want 4 / 15", n, tot)
+	}
+	if n, tot := hintFallbacks(nil); n != 0 || tot != 0 {
+		t.Fatalf("empty: %d / %d", n, tot)
+	}
+}
+
 func TestBudgetSweepSection(t *testing.T) {
 	vs := []variant{{Name: "FGD"}, {Name: "gpudefrag:b=16:t=250ms", Limit: 250 * time.Millisecond}, {Name: "gpudefrag:b=16:t=1000ms", Limit: time.Second}}
 	curve := func(a float64) []float64 {
@@ -35,8 +49,8 @@ func TestBudgetSweepSection(t *testing.T) {
 	res := map[string][]runSummary{
 		"FGD": {{Seed: 1, Curve: curve(80)}},
 		"gpudefrag:b=16:t=250ms": {
-			{Seed: 1, Curve: curve(80), Solved: 8, BudgetHit: 6, NoSolution: 1, StatusOther: 1},
-			{Seed: 2, Curve: curve(82), Solved: 10, BudgetHit: 4},
+			{Seed: 1, Curve: curve(80), Solved: 8, BudgetHit: 6, NoSolution: 1, StatusOther: 1, Batches: 12, Fallbacks: map[string]int{"status": 2, "rpc": 1, "invalid": 1}},
+			{Seed: 2, Curve: curve(82), Solved: 10, BudgetHit: 4, Batches: 10},
 		},
 		"gpudefrag:b=16:t=1000ms": {{Seed: 1, Curve: curve(83), Solved: 10, BudgetHit: 1}},
 	}
@@ -44,8 +58,8 @@ func TestBudgetSweepSection(t *testing.T) {
 	for _, s := range []string{
 		"## Solver budget sweep",
 		"| gpudefrag:b=16:t=250ms | 250 | 81.00 ± ",
-		"| 10 / 18 | 55.6% | 10.0% |",
-		"| gpudefrag:b=16:t=1000ms | 1000 | 83.00 ± 0.00 | 1 / 10 | 10.0% | 0.0% |",
+		"| 10 / 18 | 55.6% | 10.0% | 4 / 22 | 18.2% |",
+		"| gpudefrag:b=16:t=1000ms | 1000 | 83.00 ± 0.00 | 1 / 10 | 10.0% | 0.0% | 0 / 0 | – |",
 	} {
 		if !strings.Contains(got, s) {
 			t.Errorf("missing %q in:\n%s", s, got)
