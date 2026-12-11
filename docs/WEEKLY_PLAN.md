@@ -79,4 +79,16 @@ Task 2c from week 1 stays open: it needs a `make suite1a` re-run on hardware tha
 - [x] 4. Equivalence checker: compare two replay outputs and report objective or assignment differences (for deterministic runs). Pure function with tests for equal, objective-differs and assignment-differs cases.
 - [x] 5. Solver fallback accounting: show in the suite 1a report the share of batches that fell back to the hint per budget in a single table row (reuse `mip.Stats` counts). Formatting tests.
 - [x] 6. KWOK v2 design note: `docs/design/notes/` entry sketching a Kubernetes scheduler plugin evaluated on KWOK (what extension points, how the Go placer is called, what is measured). Docs only.
-- [ ] 7. Known-simplifications audit: add a test that each "Known simplifications" bullet in docs/RESULTS.md that names a flag mentions a flag that exists, and fix any drift.
+- [x] 7. Known-simplifications audit: add a test that each "Known simplifications" bullet in docs/RESULTS.md that names a flag mentions a flag that exists, and fix any drift.
+
+## Week 8
+
+Task 2c from week 1 stays open: it needs a `make suite1a` re-run on hardware that reproduces the published table.
+
+- [ ] 1. Replay-diff CLI test on recorded fixtures: commit two tiny recorded `PlaceRequest` files and a golden replay-diff output; test that `replay-diff` reports equal, objective-differs and assignment-differs on them.
+- [ ] 2. Model-build gate decision: add a `-build-share-threshold` check (default off) to the build-share option that prints PASS/FAIL against the threshold from the model-build-in-Go note. Table-driven tests.
+- [ ] 3. Solver-procs report header: print `-solver-procs` and `-solver-budget-ms` together in every suite report header via one shared helper. Tests for the header text.
+- [ ] 4. Defrag move-count cap: `-max-moves` flag (default 0 = unlimited, no behavior change) bounding moves per defrag plan in `timed`. Tests with a plan that exceeds the cap.
+- [ ] 5. Provisioner release policy: release provisioned nodes once idle for N seconds (`-provision-idle-release`, default off). Tests for release timing and capacity accounting.
+- [ ] 6. KWOK v2 scaffolding: a `deploy/kwok/` README and a Go test-only fake of the scheduler-plugin Score call that maps a node to the placer hint, per the KWOK note. No cluster needed; tests on the mapping.
+- [ ] 7. Docs link check: a test that every relative link in README.md and docs/*.md points at an existing file; fix any broken links.
