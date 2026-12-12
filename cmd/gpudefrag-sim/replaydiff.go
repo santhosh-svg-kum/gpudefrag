@@ -87,13 +87,19 @@ func runReplayDiff(args []string) error {
 			return fmt.Errorf("%s: %w", fs.Arg(i), err)
 		}
 	}
-	d := diffReplays(tables[0], tables[1])
+	return reportReplayDiff(os.Stdout, tables[0], tables[1])
+}
+
+// reportReplayDiff prints the differences (or the equivalence line) to w and
+// returns an error when the replays differ.
+func reportReplayDiff(w io.Writer, a, b []replayRow) error {
+	d := diffReplays(a, b)
 	for _, l := range d {
-		fmt.Println(l)
+		fmt.Fprintln(w, l)
 	}
 	if len(d) > 0 {
 		return fmt.Errorf("%d difference(s)", len(d))
 	}
-	fmt.Println("replays are equivalent")
+	fmt.Fprintln(w, "replays are equivalent")
 	return nil
 }
