@@ -86,7 +86,7 @@ Task 2c from week 1 stays open: it needs a `make suite1a` re-run on hardware tha
 Task 2c from week 1 stays open: it needs a `make suite1a` re-run on hardware that reproduces the published table.
 
 - [x] 1. Replay-diff CLI test on recorded fixtures: commit two tiny recorded `PlaceRequest` files and a golden replay-diff output; test that `replay-diff` reports equal, objective-differs and assignment-differs on them.
-- [ ] 2. Model-build gate decision: add a `-build-share-threshold` check (default off) to the build-share option that prints PASS/FAIL against the threshold from the model-build-in-Go note. Table-driven tests.
+- [x] 2. Model-build gate decision: add a `-build-share-threshold` check (default off) to the build-share option that prints PASS/FAIL against the threshold from the model-build-in-Go note. Table-driven tests.
 - [ ] 3. Solver-procs report header: print `-solver-procs` and `-solver-budget-ms` together in every suite report header via one shared helper. Tests for the header text.
 - [ ] 4. Defrag move-count cap: `-max-moves` flag (default 0 = unlimited, no behavior change) bounding moves per defrag plan in `timed`. Tests with a plan that exceeds the cap.
 - [ ] 5. Provisioner release policy: release provisioned nodes once idle for N seconds (`-provision-idle-release`, default off). Tests for release timing and capacity accounting.

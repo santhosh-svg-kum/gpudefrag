@@ -111,6 +111,7 @@ func runSuite1a(args []string) error {
 	budgetMs := fs.Int("solver-budget-ms", defaultBudgetMs, "CP-SAT time limit per batch in ms for gpudefrag variants without an explicit t= option")
 	budgetSweep := fs.String("budget-sweep", "", "comma-separated CP-SAT time limits in ms (e.g. 250,500,1000,2000): run each gpudefrag variant without t= once per value and add a budget sweep table")
 	profileBatches := fs.Int("profile-batches", 0, "if > 0, add a section with the mean time of each solve stage over each run's first N solved batches")
+	buildShareThreshold := fs.Float64("build-share-threshold", 0, "with -build-share: print PASS/FAIL per variant for mean build share >= this fraction (0 = off); the first gate in docs/design/notes/2026-12-03-model-build-in-go.md")
 	showBuildShare := fs.Bool("build-share", false, "add a section with the share of solver wall time spent building the CP-SAT model (gate for moving model build to Go)")
 	recordDir := fs.String("record-requests", "", "if set, write every PlaceRequest sent to the solver into this directory as binary proto files (for replay against solver variants)")
 	fs.Parse(args)
@@ -245,7 +246,7 @@ func runSuite1a(args []string) error {
 	}
 	report += profileSection(vs, results, *profileBatches)
 	if *showBuildShare {
-		report += buildShareSection(vs, results)
+		report += buildShareSection(vs, results, *buildShareThreshold)
 	}
 	fmt.Print(report)
 	return os.WriteFile(filepath.Join(*out, "report.md"), []byte(report), 0o644)
@@ -422,7 +423,19 @@ func buildShare(s mip.Stats) (share float64, ok bool) {
 
 // buildShareSection reports each solver variant's model-build share of solver
 // wall time, averaged over seeds. Empty when no variant recorded it.
-func buildShareSection(vs []variant, results map[string][]runSummary) string {
+// With threshold > 0 each row also gets PASS (share >= threshold, so the
+// model-build port could pay off) or FAIL (stop, per the design note).
+func buildShareGate(share, threshold float64) string {
+	if threshold <= 0 {
+		return ""
+	}
+	if share >= threshold {
+		return "PASS"
+	}
+	return "FAIL"
+}
+
+func buildShareSection(vs []variant, results map[string][]runSummary, threshold float64) string {
 	var b strings.Builder
 	for _, v := range vs {
 		var sum float64
@@ -437,9 +450,19 @@ func buildShareSection(vs []variant, results map[string][]runSummary) string {
 			continue
 		}
 		if b.Len() == 0 {
-			b.WriteString("\n## Model-build share of solver wall time (mean over seeds)\n\n| variant | build share |\n|---|---|\n")
+			b.WriteString("\n## Model-build share of solver wall time (mean over seeds)\n\n| variant | build share |")
+			if threshold > 0 {
+				fmt.Fprintf(&b, " gate (>= %.1f%%) |\n|---|---|---|\n", 100*threshold)
+			} else {
+				b.WriteString("\n|---|---|\n")
+			}
 		}
-		fmt.Fprintf(&b, "| %s | %.1f%% |\n", v.Name, 100*sum/float64(n))
+		mean := sum / float64(n)
+		if threshold > 0 {
+			fmt.Fprintf(&b, "| %s | %.1f%% | %s |\n", v.Name, 100*mean, buildShareGate(mean, threshold))
+		} else {
+			fmt.Fprintf(&b, "| %s | %.1f%% |\n", v.Name, 100*mean)
+		}
 	}
 	return b.String()
 }

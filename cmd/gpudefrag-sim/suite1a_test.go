@@ -193,11 +193,42 @@ func TestBuildShareAndSection(t *testing.T) {
 		"FGD":                    {{Seed: 42}},
 		"gpudefrag:b=16:t=500ms": {{Seed: 42, BuildShare: 0.2, HasBuildShare: true}, {Seed: 43, BuildShare: 0.4, HasBuildShare: true}},
 	}
-	rep := buildShareSection(vs, res)
+	rep := buildShareSection(vs, res, 0)
 	if !strings.Contains(rep, "| gpudefrag:b=16:t=500ms | 30.0% |") || strings.Contains(rep, "| FGD |") {
 		t.Fatalf("bad section:\n%s", rep)
 	}
-	if buildShareSection(vs, map[string][]runSummary{"FGD": {{}}}) != "" {
+	if buildShareSection(vs, map[string][]runSummary{"FGD": {{}}}, 0.5) != "" {
 		t.Fatal("expected empty section without data")
+	}
+}
+
+func TestBuildShareGate(t *testing.T) {
+	cases := []struct {
+		share, thr float64
+		want       string
+	}{
+		{0.5, 0, ""},
+		{0.29, 0.3, "FAIL"},
+		{0.3, 0.3, "PASS"},
+		{0.9, 0.3, "PASS"},
+	}
+	for _, c := range cases {
+		if got := buildShareGate(c.share, c.thr); got != c.want {
+			t.Errorf("gate(%v,%v)=%q want %q", c.share, c.thr, got, c.want)
+		}
+	}
+	vs := []variant{{Name: "a"}, {Name: "b"}}
+	res := map[string][]runSummary{
+		"a": {{BuildShare: 0.1, HasBuildShare: true}},
+		"b": {{BuildShare: 0.4, HasBuildShare: true}},
+	}
+	rep := buildShareSection(vs, res, 0.25)
+	for _, w := range []string{"gate (>= 25.0%)", "| a | 10.0% | FAIL |", "| b | 40.0% | PASS |"} {
+		if !strings.Contains(rep, w) {
+			t.Errorf("missing %q in:\n%s", w, rep)
+		}
+	}
+	if strings.Contains(buildShareSection(vs, res, 0), "gate") {
+		t.Error("gate column must be absent when threshold is 0")
 	}
 }
