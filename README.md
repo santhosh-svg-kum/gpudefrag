@@ -74,7 +74,7 @@ for defaults. Every flag is checked against this file and RESULTS.md by a test.
   `-solver-budget-ms` (CP-SAT limit per batch, default 500).
 - Suite 1a: `-budget-sweep` (one row per budget).
 - Suite 1a: `-profile-batches N` (mean time of each solve stage over each run's first N batches).
-- Suite 1a: `-build-share` (share of solver wall time spent building the model).
+- Suite 1a: `-build-share` (share of solver wall time spent building the model). `-build-share-threshold F` adds a PASS/FAIL gate column (mean share >= F; 0 = off).
 - Suite 1a: `-record-requests DIR` (write each solver `PlaceRequest` to DIR as a binary proto file; default off).
 - `gpudefrag-sim replay -dir DIR` (send recorded requests to the solver, print status and objective per request; also `-solver`, `-solver-dir`).
 - `gpudefrag-sim replay-diff A.txt B.txt` (compare two saved `replay` outputs; prints status, objective and placed-weight differences and exits non-zero if any).
