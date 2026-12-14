@@ -16,6 +16,13 @@ func budgetNote(ms int) string {
 	return fmt.Sprintf(". Solver budget: %d ms per batch", ms)
 }
 
+// solverNote is the report-header sentence shared by every suite: the solver
+// budget and the number of solver processes, so a report records how it was
+// produced.
+func solverNote(procs, budgetMs int) string {
+	return fmt.Sprintf("%s; solver processes: %d", budgetNote(budgetMs), procs)
+}
+
 // budgetVariants expands every gpudefrag variant without an explicit t= option
 // into one variant per sweep value ("gpudefrag:b=16" -> "gpudefrag:b=16:t=250ms").
 // Baselines and variants with an explicit t= are kept as is; an empty sweep is

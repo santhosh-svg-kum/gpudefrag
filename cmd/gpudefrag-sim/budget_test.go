@@ -28,8 +28,30 @@ func TestParseVariantBudget(t *testing.T) {
 }
 
 func TestSuite1aReportShowsBudget(t *testing.T) {
-	rep := suite1aReport(nil, nil, 42, 44, 750)
+	rep := suite1aReport(nil, nil, 42, 44, 750, 1)
 	if !strings.Contains(rep, "Solver budget: 750 ms per batch") {
 		t.Fatalf("header missing budget:\n%s", rep)
+	}
+}
+
+func TestSolverNote(t *testing.T) {
+	cases := []struct {
+		procs, ms int
+		want      string
+	}{
+		{1, 500, ". Solver budget: 500 ms per batch; solver processes: 1"},
+		{4, 250, ". Solver budget: 250 ms per batch; solver processes: 4"},
+	}
+	for _, c := range cases {
+		if got := solverNote(c.procs, c.ms); got != c.want {
+			t.Errorf("solverNote(%d, %d) = %q, want %q", c.procs, c.ms, got, c.want)
+		}
+	}
+}
+
+func TestSuite1aReportShowsSolverProcs(t *testing.T) {
+	rep := suite1aReport(nil, nil, 42, 44, 750, 3)
+	if !strings.Contains(rep, "Solver budget: 750 ms per batch; solver processes: 3") {
+		t.Fatalf("header missing procs:\n%s", rep)
 	}
 }
