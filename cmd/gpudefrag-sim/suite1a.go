@@ -240,7 +240,7 @@ func runSuite1a(args []string) error {
 	if err := os.WriteFile(filepath.Join(*out, "runs.json"), b, 0o644); err != nil {
 		return err
 	}
-	report := suite1aReport(vs, results, *seedLo, *seedHi, *budgetMs)
+	report := suite1aReport(vs, results, *seedLo, *seedHi, *budgetMs, *solverProcs)
 	if *budgetSweep != "" {
 		report += budgetSweepSection(vs, results)
 	}
@@ -252,10 +252,10 @@ func runSuite1a(args []string) error {
 	return os.WriteFile(filepath.Join(*out, "report.md"), []byte(report), 0o644)
 }
 
-func suite1aReport(vs []variant, results map[string][]runSummary, lo, hi int64, budgetMs int) string {
+func suite1aReport(vs []variant, results map[string][]runSummary, lo, hi int64, budgetMs, solverProcs int) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "# Suite 1a — openb default, FGD protocol (arrival-only, 130%% load)\n\n")
-	fmt.Fprintf(&b, "Seeds %d–%d, mean ± 95%% CI. Allocation = allocated GPU / cluster GPU at the given arrived load.%s\n\n", lo, hi, budgetNote(budgetMs))
+	fmt.Fprintf(&b, "Seeds %d–%d, mean ± 95%% CI. Allocation = allocated GPU / cluster GPU at the given arrived load.%s\n\n", lo, hi, solverNote(solverProcs, budgetMs))
 	fmt.Fprintf(&b, "| variant | alloc@100%% | alloc@120%% | alloc@130%% | final alloc %% | unplaced GPU demand %% of cap | improved batches | solve p50 / p99 ms | fallbacks |\n")
 	fmt.Fprintf(&b, "|---|---|---|---|---|---|---|---|---|\n")
 	for _, v := range vs {

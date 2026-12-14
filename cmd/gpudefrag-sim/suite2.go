@@ -260,7 +260,7 @@ func runSuite2(args []string) error {
 		weeks = append(weeks, st.Start.Add(time.Duration(s)*time.Second).Format("2006-01-02"))
 	}
 	desc := fmt.Sprintf("Helios %s backtest: %d nodes x 8 GPUs, synthetic topology domains of %d nodes (gangs of <= %d pods must stay in one domain). Real submit times and durations; windows = the %d busiest weeks by submitted GPU-hours (starting %s), each after 3 days of warm-up replay. Dropped rows: %d CPU-only, %d uneven gangs, %d zero-duration",
-		*cluster, len(nodes), *domainSize, *domainSize, len(starts), strings.Join(weeks, ", "), st.CPUOnly, st.Uneven, st.ZeroDuration) + budgetNote(*budgetMs) + suite2GangNote(*gangFree)
+		*cluster, len(nodes), *domainSize, *domainSize, len(starts), strings.Join(weeks, ", "), st.CPUOnly, st.Uneven, st.ZeroDuration) + solverNote(*solverProcs, *budgetMs) + suite2GangNote(*gangFree)
 	report := suite2Report(vs, cs, runs, desc)
 	fmt.Print(report)
 	return os.WriteFile(filepath.Join(*out, "report.md"), []byte(report), 0o644)
