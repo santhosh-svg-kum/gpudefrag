@@ -124,3 +124,24 @@ func TestDefragGraceAbortsWhenVictimFinishes(t *testing.T) {
 		t.Fatalf("%+v", r.Defrag)
 	}
 }
+
+func TestDefragMaxMovesRefusesOversizedPlan(t *testing.T) {
+	cfg, pl := textbook(1000)
+	cfg.Defrag.MaxMoves = 1
+	pl.plan.Moves = append(pl.plan.Moves, mip.Move{ID: 0, To: 1, GPUs: []int{0}})
+	r := Run(cfg)
+	if r.Defrag.Plans != 0 || r.Defrag.Migrations != 0 || r.Defrag.Rejected["max-moves"] == 0 {
+		t.Fatalf("2-move plan must be refused under cap 1: %+v", r.Defrag)
+	}
+}
+
+func TestDefragMaxMovesAtCapAndUnlimitedExecute(t *testing.T) {
+	for _, cap := range []int{0, 1} {
+		cfg, _ := textbook(1000)
+		cfg.Defrag.MaxMoves = cap
+		r := Run(cfg)
+		if r.Defrag.Plans != 1 || r.Defrag.Migrations != 1 || r.Defrag.Rejected["max-moves"] != 0 {
+			t.Fatalf("cap %d: %+v", cap, r.Defrag)
+		}
+	}
+}
