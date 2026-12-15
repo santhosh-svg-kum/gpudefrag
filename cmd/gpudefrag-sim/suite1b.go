@@ -79,6 +79,7 @@ func runSuite1b(args []string) error {
 	provLatency := fs.Float64("provision-latency", 0, "seconds to provision a node (a copy of the first node) for each pending pod that fits nowhere; 0 = off (no behavior change)")
 	provGroupCap := fs.Bool("provision-group-cap", false, "with -provision-latency, request one node per group of blocked pods that share candidate nodes instead of one per pod; default off (no behavior change)")
 	restartSweep := fs.String("restart-sweep", "", "comma-separated restart times (e.g. 60,300,900): run each +defrag variant once per value (overrides -restart)")
+	maxMoves := fs.Int("max-moves", 0, "refuse defrag plans that migrate more than this many pods (0 = unlimited)")
 	graceSweep := fs.String("grace-sweep", "", "comma-separated grace periods (e.g. 0,30): crossed with -restart-sweep, one run per +defrag variant per cell (overrides -grace)")
 	fs.Parse(args)
 	if *budgetMs <= 0 {
@@ -161,7 +162,7 @@ func runSuite1b(args []string) error {
 					dfr = &mip.Defragmenter{Solver: client, MaxMoves: 4, TimeLimit: time.Second, Deterministic: true, Workers: cpWorkers}
 					cfg.Defrag = &timed.DefragConfig{
 						Planner:  dfr,
-						Interval: 60, CheckpointInterval: 1800, Restart: rst, Grace: grc, BenefitHorizon: 3600, Margin: 0.2, Seed: j.seed,
+						Interval: 60, CheckpointInterval: 1800, MaxMoves: *maxMoves, Restart: rst, Grace: grc, BenefitHorizon: 3600, Margin: 0.2, Seed: j.seed,
 					}
 				}
 				r := timed.Run(cfg)

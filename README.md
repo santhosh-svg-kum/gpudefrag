@@ -85,7 +85,8 @@ for defaults. Every flag is checked against this file and RESULTS.md by a test.
   `-gang-free`. All default to the published behavior.
 - Defrag (suites 1b, 2): `-restart` (seconds, default 60), `-grace` (eviction
   grace seconds, default 0), `-restart-sweep` and `-grace-sweep` (suite 1b
-  crosses them; `make sweep-defrag`).
+  crosses them; `make sweep-defrag`), `-max-moves` (refuse plans migrating more
+  pods than this, default 0 = unlimited).
 - `-provision-latency` (suites 1b, 2; seconds, default 0 = off): request a copy
   of the first node for each pending pod that fits nowhere; it becomes
   schedulable after the latency. Allocation is still averaged over the

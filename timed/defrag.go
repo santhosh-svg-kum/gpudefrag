@@ -22,7 +22,9 @@ type DefragConfig struct {
 	Restart            float64 // seconds a migrated pod spends restarting
 	// Grace is the eviction grace period: victims keep their resources and the
 	// scheduler pauses for Grace seconds before the blocked pod binds (0 = instant).
-	Grace          float64
+	Grace float64
+	// MaxMoves refuses plans with more migrations than this (0 = unlimited).
+	MaxMoves int
 	BenefitHorizon float64 // benefit = blocked milli-GPU x this many seconds
 	Margin         float64 // execute only if cost <= benefit / (1 + Margin)
 	Seed           int64
@@ -88,6 +90,10 @@ func (s *state) maybeDefrag() {
 	plan, why := d.Planner.Plan(s.c, blocked.Pod.Res, running)
 	if why != "" {
 		s.res.Defrag.Rejected[why]++
+		return
+	}
+	if d.MaxMoves > 0 && len(plan.Moves) > d.MaxMoves {
+		s.res.Defrag.Rejected["max-moves"]++
 		return
 	}
 	benefit := float64(blocked.Pod.Res.TotalMilliGpu()) * d.BenefitHorizon
