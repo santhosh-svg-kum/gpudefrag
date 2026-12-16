@@ -36,6 +36,30 @@ func (c *Cluster) AddNode(n *model.NodeRes) int {
 	return len(c.Nodes) - 1
 }
 
+// Retire takes an idle node out of service without changing any node index:
+// it stops passing Fits and leaves TotalGpus. It reports false when the node
+// is out of range, already retired or not completely free.
+func (c *Cluster) Retire(i int) bool {
+	if i < 0 || i >= len(c.Nodes) {
+		return false
+	}
+	n := c.Nodes[i]
+	if n.CPULeft != n.CPUCap || n.MemLeft != n.MemCap || n.CPULeft < 0 || len(n.Affinity) > 0 {
+		return false
+	}
+	for _, g := range n.GpuLeft {
+		if g != model.Milli {
+			return false
+		}
+	}
+	c.totalGpus -= int64(n.GpuNum())
+	n.CPULeft, n.MemLeft = -1, -1
+	for g := range n.GpuLeft {
+		n.GpuLeft[g] = 0
+	}
+	return true
+}
+
 func (c *Cluster) TotalGpus() int64     { return c.totalGpus }
 func (c *Cluster) TotalGpuMilli() int64 { return c.totalGpus * model.Milli }
 func (c *Cluster) UsedGpuMilli() int64  { return c.usedMilli }

@@ -289,3 +289,51 @@ func TestProvisionGroupCapDisjointPodsStillGetOneEachNode(t *testing.T) {
 		t.Fatalf("no shared candidates: provisioned %d", r.Provisioned)
 	}
 }
+
+func TestProvisionIdleReleaseBillsUntilRelease(t *testing.T) {
+	jobs := []trace.Job{gpuJob("j1", 0, 1000, 1000), gpuJob("j2", 1, 10, 1000)}
+	cfg := Config{Nodes: nodes(1), Jobs: jobs, Decider: bestFit(), Batch: 4, Latency: fixed(0),
+		Provision: &ProvisionConfig{Latency: 50, IdleRelease: 20}}
+	r := Run(cfg)
+	// Requested at 1, ready at 51, j2 runs 51-61, idle until the release at 81.
+	if r.Provisioned != 1 || r.ProvisionedNodeSeconds != 80 {
+		t.Fatalf("provisioned %d, node-seconds %v, want 1 and 80", r.Provisioned, r.ProvisionedNodeSeconds)
+	}
+	if !reflect.DeepEqual(r.GpuPendingLatency, []float64{0, 50}) {
+		t.Fatalf("latencies %v", r.GpuPendingLatency)
+	}
+	cfg.Provision.IdleRelease = 0
+	if r := Run(cfg); r.ProvisionedNodeSeconds != 999 {
+		t.Fatalf("off: node-seconds %v, want 999 (never released)", r.ProvisionedNodeSeconds)
+	}
+}
+
+func TestProvisionIdleReleaseSkipsNodeReusedBeforeDeadline(t *testing.T) {
+	jobs := []trace.Job{gpuJob("j1", 0, 1000, 1000), gpuJob("j2", 1, 10, 1000), gpuJob("j3", 70, 10, 1000)}
+	cfg := Config{Nodes: nodes(1), Jobs: jobs, Decider: bestFit(), Batch: 4, Latency: fixed(0),
+		Provision: &ProvisionConfig{Latency: 50, IdleRelease: 20}}
+	r := Run(cfg)
+	// j3 binds on the idle provisioned node at 70, so the release due at 81
+	// is stale; the node goes idle again at 80 and is released at 100.
+	if r.Provisioned != 1 || r.ProvisionedNodeSeconds != 99 {
+		t.Fatalf("provisioned %d, node-seconds %v, want 1 and 99", r.Provisioned, r.ProvisionedNodeSeconds)
+	}
+	if r.Unplaced != 0 {
+		t.Fatalf("unplaced %d", r.Unplaced)
+	}
+}
+
+func TestProvisionIdleReleasedNodeHostsNothingAndCanBeReprovisioned(t *testing.T) {
+	jobs := []trace.Job{gpuJob("j1", 0, 1000, 1000), gpuJob("j2", 1, 10, 1000), gpuJob("j3", 200, 10, 1000)}
+	cfg := Config{Nodes: nodes(1), Jobs: jobs, Decider: bestFit(), Batch: 4, Latency: fixed(0),
+		Provision: &ProvisionConfig{Latency: 50, IdleRelease: 20}}
+	r := Run(cfg)
+	// The first node is released at 81; j3 at 200 is blocked again and gets a
+	// fresh node ready at 250, idle from 260 and released at 280.
+	if r.Provisioned != 2 || !reflect.DeepEqual(r.GpuPendingLatency, []float64{0, 50, 50}) {
+		t.Fatalf("provisioned %d, latencies %v", r.Provisioned, r.GpuPendingLatency)
+	}
+	if r.ProvisionedNodeSeconds != 80+80 {
+		t.Fatalf("node-seconds %v, want 160", r.ProvisionedNodeSeconds)
+	}
+}

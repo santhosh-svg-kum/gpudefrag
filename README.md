@@ -90,9 +90,11 @@ for defaults. Every flag is checked against this file and RESULTS.md by a test.
 - `-provision-latency` (suites 1b, 2; seconds, default 0 = off): request a copy
   of the first node for each pending pod that fits nowhere; it becomes
   schedulable after the latency. Allocation is still averaged over the
-  original capacity. Provisioned nodes are never released yet.
-  `-provision-group-cap` (default off) requests one node per group of blocked
-  pods that share candidate nodes instead of one per pod.
+  original capacity. Provisioned nodes are never released by default;
+  `-provision-idle-release SECONDS` releases one after it has been completely
+  free that long and stops billing it. `-provision-group-cap` (default off)
+  requests one node per group of blocked pods that share candidate nodes
+  instead of one per pod.
 - `gpudefrag-sim breakeven -in results/sweep-defrag/report.md` reads a sweep
   report and prints, per defrag variant and grace period, the smallest swept
   restart time at which defrag stops beating its no-defrag baseline on mean
