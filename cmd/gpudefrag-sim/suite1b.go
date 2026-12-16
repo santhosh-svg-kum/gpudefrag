@@ -78,6 +78,7 @@ func runSuite1b(args []string) error {
 	grace := fs.Float64("grace", 0, "eviction grace period in seconds: victims hold resources and the blocked pod binds this much later under +defrag variants")
 	provLatency := fs.Float64("provision-latency", 0, "seconds to provision a node (a copy of the first node) for each pending pod that fits nowhere; 0 = off (no behavior change)")
 	provGroupCap := fs.Bool("provision-group-cap", false, "with -provision-latency, request one node per group of blocked pods that share candidate nodes instead of one per pod; default off (no behavior change)")
+	provIdle := fs.Float64("provision-idle-release", 0, "with -provision-latency, release a provisioned node after it has been completely free this many seconds; 0 = never release (no behavior change)")
 	restartSweep := fs.String("restart-sweep", "", "comma-separated restart times (e.g. 60,300,900): run each +defrag variant once per value (overrides -restart)")
 	maxMoves := fs.Int("max-moves", 0, "refuse defrag plans that migrate more than this many pods (0 = unlimited)")
 	graceSweep := fs.String("grace-sweep", "", "comma-separated grace periods (e.g. 0,30): crossed with -restart-sweep, one run per +defrag variant per cell (overrides -grace)")
@@ -142,7 +143,7 @@ func runSuite1b(args []string) error {
 				n := int(workload.ArrivalRate(base, capMilli, j.load, maxDur.Seconds()) * window)
 				arrivals := workload.Synthesize(rand.New(rand.NewSource(j.seed)), base, capMilli, j.load, n, maxDur.Seconds())
 				cfg := timed.Config{Nodes: nodes, Jobs: arrivals, Batch: *batch, MeasureFrom: warm.Seconds(), DrainLimit: 1}
-				cfg.Provision = provisionConfig(*provLatency, *provGroupCap)
+				cfg.Provision = provisionConfig(*provLatency, *provGroupCap, *provIdle)
 				vname, rst, grc := splitVariant(j.variant, *restart, *grace)
 				name, defrag := strings.CutSuffix(vname, "+defrag")
 				var pl *mip.Placer
@@ -227,7 +228,7 @@ func runSuite1b(args []string) error {
 	if err := os.WriteFile(filepath.Join(*out, "runs.json"), b, 0o644); err != nil {
 		return err
 	}
-	desc := fmt.Sprintf("%d of %d openb GPU nodes (stratified by GPU type and count); Poisson arrivals at the given offered GPU load; (pod, duration) pairs resampled from openb with durations capped at %s; %s warm-up excluded, metrics over the next %s", len(nodes), len(allNodes), *maxDur, *warm, *measure) + solverNote(*solverProcs, *budgetMs) + provisionNote(*provLatency, *provGroupCap)
+	desc := fmt.Sprintf("%d of %d openb GPU nodes (stratified by GPU type and count); Poisson arrivals at the given offered GPU load; (pod, duration) pairs resampled from openb with durations capped at %s; %s warm-up excluded, metrics over the next %s", len(nodes), len(allNodes), *maxDur, *warm, *measure) + solverNote(*solverProcs, *budgetMs) + provisionNote(*provLatency, *provGroupCap, *provIdle)
 	report := suite1bReport(vs, ls, runs, *seedLo, *seedHi, desc)
 	fmt.Print(report)
 	return os.WriteFile(filepath.Join(*out, "report.md"), []byte(report), 0o644)

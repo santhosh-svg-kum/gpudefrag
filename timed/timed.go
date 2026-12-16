@@ -70,7 +70,7 @@ type Config struct {
 }
 
 // ProvisionConfig drives a FixedLatency provisioner inside Run. Provisioned
-// nodes are copies of Nodes[0] and are never released in this version.
+// nodes are copies of Nodes[0]; they are released only with IdleRelease.
 type ProvisionConfig struct {
 	Latency float64 // seconds from request to ready
 	Cap     int     // max pending + active provisioned nodes (0 = unlimited)
@@ -78,6 +78,10 @@ type ProvisionConfig struct {
 	// candidate nodes (mip.GroupBlocked) instead of one per blocked pod.
 	// false = current behavior.
 	GroupCap bool
+	// IdleRelease, when > 0, releases a provisioned node (and stops billing
+	// it) after it has been completely free for this many seconds. 0 = nodes
+	// are never released (current behavior).
+	IdleRelease float64
 }
 
 type Result struct {
@@ -94,7 +98,7 @@ type Result struct {
 	Defrag            DefragStats
 	Provisioned       int // nodes provisioned (became ready) during the run
 	// ProvisionedNodeSeconds is the billed time of provisioned nodes, from
-	// request to the last simulated event (nodes are never released).
+	// request to release (or to the last simulated event if never released).
 	ProvisionedNodeSeconds float64
 }
 
@@ -128,6 +132,7 @@ type state struct {
 	lastDefrag float64
 	prov       Provisioner
 	baseMilli  int64 // allocation denominator: capacity before provisioning
+	idleSince  map[string]float64 // provisioned node name -> start of its current idle spell
 }
 
 func Run(cfg Config) Result {
@@ -246,6 +251,7 @@ func (s *state) session() {
 			s.maybeDefrag()
 			s.trigger()
 		}
+		s.scanIdle()
 		return
 	}
 	s.res.Sessions++
@@ -297,6 +303,7 @@ func (s *state) apply(batch []*job, dec [][]*mip.Choice) {
 	if s.cfg.Defrag != nil {
 		s.maybeDefrag()
 	}
+	s.scanIdle()
 	s.trigger()
 }
 
@@ -334,7 +341,60 @@ func (s *state) provReady() {
 		s.res.Provisioned++
 	}
 	s.dirty = true
+	s.scanIdle()
 	s.trigger()
+}
+
+// scanIdle starts an idle clock for each provisioned node that is completely
+// free, schedules its release, and clears the clock of nodes that got busy.
+// A release event re-checks the clock, so a node reused in between survives.
+func (s *state) scanIdle() {
+	if s.prov == nil || s.cfg.Provision.IdleRelease <= 0 {
+		return
+	}
+	now := s.eng.Now()
+	for i := len(s.cfg.Nodes); i < len(s.c.Nodes); i++ {
+		n := s.c.Nodes[i]
+		if n.CPULeft < 0 { // already retired
+			continue
+		}
+		if !s.nodeIdle(n) {
+			delete(s.idleSince, n.Name)
+			continue
+		}
+		if _, ok := s.idleSince[n.Name]; ok {
+			continue
+		}
+		if s.idleSince == nil {
+			s.idleSince = map[string]float64{}
+		}
+		s.idleSince[n.Name] = now
+		idx, name := i, n.Name
+		s.eng.Push(now+s.cfg.Provision.IdleRelease, sim.RankCompletion, func() { s.releaseIdle(idx, name, now) })
+	}
+}
+
+func (s *state) nodeIdle(n *model.NodeRes) bool {
+	if n.CPULeft != n.CPUCap || n.MemLeft != n.MemCap {
+		return false
+	}
+	for _, g := range n.GpuLeft {
+		if g != model.Milli {
+			return false
+		}
+	}
+	return true
+}
+
+func (s *state) releaseIdle(idx int, name string, since float64) {
+	if got, ok := s.idleSince[name]; !ok || got != since {
+		return // reused (and possibly idle again with a later clock)
+	}
+	delete(s.idleSince, name)
+	if s.c.Retire(idx) {
+		s.account()
+		s.prov.Release(name, s.eng.Now())
+	}
 }
 
 // bindAll binds every pod of j as decided, or none (revalidating each).
@@ -395,6 +455,7 @@ func (s *state) complete(j *job, gen int) {
 		s.res.JCT = append(s.res.JCT, s.eng.Now()-j.Arrive)
 	}
 	s.dirty = true
+	s.scanIdle()
 	s.trigger()
 }
 

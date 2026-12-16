@@ -77,3 +77,27 @@ func TestNewClusterCopiesNodes(t *testing.T) {
 		t.Fatal("cluster must not mutate the caller's nodes")
 	}
 }
+
+func TestRetireIdleNodeStopsHostingAndShrinksCapacity(t *testing.T) {
+	c := NewCluster([]*model.NodeRes{model.NewNode("a", 1000, 1000, 2, ""), model.NewNode("b", 1000, 1000, 2, "")})
+	p := model.PodRes{MilliCPU: 0, MemMiB: 0, GpuNum: 1, GpuMilli: 500}
+	if !c.Retire(1) {
+		t.Fatal("idle node refused")
+	}
+	if c.TotalGpus() != 2 || c.UsedGpuMilli() != 0 {
+		t.Fatalf("total %d used %d", c.TotalGpus(), c.UsedGpuMilli())
+	}
+	if got := c.Feasible(p); len(got) != 1 || got[0] != 0 {
+		t.Fatalf("feasible %v, want only node 0", got)
+	}
+	if c.Feasible(model.PodRes{}); c.AnyFits(model.PodRes{}) == false {
+		t.Fatal("node 0 should still take an empty pod")
+	}
+	if c.Retire(1) {
+		t.Fatal("retired twice")
+	}
+	c.Bind(0, p, []int{0})
+	if c.Retire(0) {
+		t.Fatal("busy node retired")
+	}
+}
