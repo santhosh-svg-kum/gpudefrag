@@ -97,7 +97,7 @@ Task 2c from week 1 stays open: it needs a `make suite1a` re-run on hardware tha
 
 Task 2c from week 1 stays open: it needs a `make suite1a` re-run on hardware that reproduces the published table.
 
-- [ ] 1. Doc anchor check: extend the doc link test so `file.md#fragment` links must match a heading in the target file (GitHub slug rules). Table-driven tests on the slug function.
+- [x] 1. Doc anchor check: extend the doc link test so `file.md#fragment` links must match a heading in the target file (GitHub slug rules). Table-driven tests on the slug function.
 - [ ] 2. Flag defaults table test: a test that every flag documented with "(default X)" in README.md or docs/RESULTS.md has that default in the registered flag set.
 - [ ] 3. Replay summary: `gpudefrag-sim replay` prints a final line with counts of OPTIMAL/FEASIBLE/other statuses and the mean objective. Formatting tests.
 - [ ] 4. Idle-release sweep: `-provision-idle-release-sweep` (comma list) running suite 1b once per value into one table. Tests on parsing and table layout.
