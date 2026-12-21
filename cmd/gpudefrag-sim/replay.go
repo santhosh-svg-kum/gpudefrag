@@ -29,6 +29,9 @@ func replayDir(ctx context.Context, s mip.Solver, dir string, w io.Writer) (int,
 	}
 	sort.Strings(files)
 	fmt.Fprintln(w, "request | status | objective | placed weight")
+	var statuses []string
+	var objs []float64
+	errs := 0
 	for _, f := range files {
 		b, err := os.ReadFile(f)
 		if err != nil {
@@ -42,11 +45,41 @@ func replayDir(ctx context.Context, s mip.Solver, dir string, w io.Writer) (int,
 		resp, err := s.Place(ctx, req)
 		if err != nil {
 			fmt.Fprintf(w, "%s | error: %v | - | -\n", name, err)
+			errs++
 			continue
 		}
+		statuses = append(statuses, resp.Status)
+		objs = append(objs, resp.Frag)
 		fmt.Fprintf(w, "%s | %s | %.2f | %d\n", name, resp.Status, resp.Frag, resp.PlacedWeight)
 	}
+	fmt.Fprintln(w, replaySummary(statuses, objs, errs))
 	return len(files), nil
+}
+
+// replaySummary formats the final replay line: request count, status counts
+// and the mean objective over the requests that got a response.
+func replaySummary(statuses []string, objs []float64, errs int) string {
+	opt, feas, other := 0, 0, 0
+	for _, st := range statuses {
+		switch st {
+		case "OPTIMAL":
+			opt++
+		case "FEASIBLE":
+			feas++
+		default:
+			other++
+		}
+	}
+	mean := "-"
+	if len(objs) > 0 {
+		sum := 0.0
+		for _, o := range objs {
+			sum += o
+		}
+		mean = fmt.Sprintf("%.2f", sum/float64(len(objs)))
+	}
+	return fmt.Sprintf("summary: %d requests, OPTIMAL=%d FEASIBLE=%d other=%d error=%d, mean objective %s",
+		len(statuses)+errs, opt, feas, other, errs, mean)
 }
 
 func runReplay(args []string) error {

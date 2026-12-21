@@ -21,7 +21,7 @@ func parseReplay(r io.Reader) ([]replayRow, error) {
 	sc := bufio.NewScanner(r)
 	for n := 1; sc.Scan(); n++ {
 		line := strings.TrimSpace(sc.Text())
-		if line == "" || strings.HasPrefix(line, "request |") {
+		if line == "" || strings.HasPrefix(line, "request |") || strings.HasPrefix(line, "summary: ") {
 			continue
 		}
 		f := strings.Split(line, " | ")
