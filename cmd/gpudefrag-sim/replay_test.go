@@ -47,8 +47,8 @@ func TestReplayDir(t *testing.T) {
 		t.Fatalf("replayed %d, solver saw %d; want 3", n, len(fake.seen))
 	}
 	lines := strings.Split(strings.TrimSpace(out.String()), "\n")
-	if len(lines) != 4 {
-		t.Fatalf("want header + 3 rows, got %q", out.String())
+	if len(lines) != 5 {
+		t.Fatalf("want header + 3 rows + summary, got %q", out.String())
 	}
 	if !strings.HasPrefix(lines[1], "000001.pb | OPTIMAL | 10.00 | 7") ||
 		!strings.Contains(lines[2], "000002.pb | error: boom") ||
