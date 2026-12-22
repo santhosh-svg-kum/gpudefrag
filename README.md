@@ -92,7 +92,9 @@ for defaults. Every flag is checked against this file and RESULTS.md by a test.
   schedulable after the latency. Allocation is still averaged over the
   original capacity. Provisioned nodes are never released by default;
   `-provision-idle-release SECONDS` releases one after it has been completely
-  free that long and stops billing it. `-provision-group-cap` (default off)
+  free that long and stops billing it; `-provision-idle-release-sweep 0,60,300`
+  (suite 1b) runs every variant once per value, one row each in the
+  provisioned-capacity table. `-provision-group-cap` (default off)
   requests one node per group of blocked pods that share candidate nodes
   instead of one per pod.
 - `gpudefrag-sim breakeven -in results/sweep-defrag/report.md` reads a sweep
