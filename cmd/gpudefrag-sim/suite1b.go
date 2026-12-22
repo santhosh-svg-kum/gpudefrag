@@ -80,11 +80,15 @@ func runSuite1b(args []string) error {
 	provGroupCap := fs.Bool("provision-group-cap", false, "with -provision-latency, request one node per group of blocked pods that share candidate nodes instead of one per pod; default off (no behavior change)")
 	provIdle := fs.Float64("provision-idle-release", 0, "with -provision-latency, release a provisioned node after it has been completely free this many seconds; 0 = never release (no behavior change)")
 	restartSweep := fs.String("restart-sweep", "", "comma-separated restart times (e.g. 60,300,900): run each +defrag variant once per value (overrides -restart)")
+	idleSweep := fs.String("provision-idle-release-sweep", "", "comma-separated idle-release seconds (e.g. 0,60,300; 0 = never): run every variant once per value, one table row each; requires -provision-latency (overrides -provision-idle-release)")
 	maxMoves := fs.Int("max-moves", 0, "refuse defrag plans that migrate more than this many pods (0 = unlimited)")
 	graceSweep := fs.String("grace-sweep", "", "comma-separated grace periods (e.g. 0,30): crossed with -restart-sweep, one run per +defrag variant per cell (overrides -grace)")
 	fs.Parse(args)
 	if *budgetMs <= 0 {
 		return fmt.Errorf("-solver-budget-ms must be positive, got %d", *budgetMs)
+	}
+	if err := checkIdleSweep(*idleSweep, *provLatency); err != nil {
+		return err
 	}
 
 	allNodes, err := trace.LoadOpenbNodes(filepath.Join(*data, "openb", "openb_node_list_gpu_node.csv"))
@@ -143,8 +147,9 @@ func runSuite1b(args []string) error {
 				n := int(workload.ArrivalRate(base, capMilli, j.load, maxDur.Seconds()) * window)
 				arrivals := workload.Synthesize(rand.New(rand.NewSource(j.seed)), base, capMilli, j.load, n, maxDur.Seconds())
 				cfg := timed.Config{Nodes: nodes, Jobs: arrivals, Batch: *batch, MeasureFrom: warm.Seconds(), DrainLimit: 1}
-				cfg.Provision = provisionConfig(*provLatency, *provGroupCap, *provIdle)
-				vname, rst, grc := splitVariant(j.variant, *restart, *grace)
+				jv, idleRel := splitIdle(j.variant, *provIdle)
+				cfg.Provision = provisionConfig(*provLatency, *provGroupCap, idleRel)
+				vname, rst, grc := splitVariant(jv, *restart, *grace)
 				name, defrag := strings.CutSuffix(vname, "+defrag")
 				var pl *mip.Placer
 				switch name {
@@ -201,6 +206,9 @@ func runSuite1b(args []string) error {
 	}
 	vs, err := gridVariants(strings.Split(*variants, ","), *restartSweep, *graceSweep)
 	if err != nil {
+		return err
+	}
+	if vs, err = idleVariants(vs, *idleSweep); err != nil {
 		return err
 	}
 	var ls []float64
