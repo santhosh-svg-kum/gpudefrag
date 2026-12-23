@@ -82,6 +82,7 @@ func runSuite1b(args []string) error {
 	restartSweep := fs.String("restart-sweep", "", "comma-separated restart times (e.g. 60,300,900): run each +defrag variant once per value (overrides -restart)")
 	idleSweep := fs.String("provision-idle-release-sweep", "", "comma-separated idle-release seconds (e.g. 0,60,300; 0 = never): run every variant once per value, one table row each; requires -provision-latency (overrides -provision-idle-release)")
 	maxMoves := fs.Int("max-moves", 0, "refuse defrag plans that migrate more than this many pods (0 = unlimited)")
+	movesSweep := fs.String("max-moves-sweep", "", "comma-separated move caps (e.g. 0,2,4; 0 = unlimited): run each +defrag variant once per value, crossed with the restart/grace sweeps (overrides -max-moves)")
 	graceSweep := fs.String("grace-sweep", "", "comma-separated grace periods (e.g. 0,30): crossed with -restart-sweep, one run per +defrag variant per cell (overrides -grace)")
 	fs.Parse(args)
 	if *budgetMs <= 0 {
@@ -149,6 +150,7 @@ func runSuite1b(args []string) error {
 				cfg := timed.Config{Nodes: nodes, Jobs: arrivals, Batch: *batch, MeasureFrom: warm.Seconds(), DrainLimit: 1}
 				jv, idleRel := splitIdle(j.variant, *provIdle)
 				cfg.Provision = provisionConfig(*provLatency, *provGroupCap, idleRel)
+				jv, mvs := splitMoves(jv, *maxMoves)
 				vname, rst, grc := splitVariant(jv, *restart, *grace)
 				name, defrag := strings.CutSuffix(vname, "+defrag")
 				var pl *mip.Placer
@@ -168,7 +170,7 @@ func runSuite1b(args []string) error {
 					dfr = &mip.Defragmenter{Solver: client, MaxMoves: 4, TimeLimit: time.Second, Deterministic: true, Workers: cpWorkers}
 					cfg.Defrag = &timed.DefragConfig{
 						Planner:  dfr,
-						Interval: 60, CheckpointInterval: 1800, MaxMoves: *maxMoves, Restart: rst, Grace: grc, BenefitHorizon: 3600, Margin: 0.2, Seed: j.seed,
+						Interval: 60, CheckpointInterval: 1800, MaxMoves: mvs, Restart: rst, Grace: grc, BenefitHorizon: 3600, Margin: 0.2, Seed: j.seed,
 					}
 				}
 				r := timed.Run(cfg)
@@ -206,6 +208,9 @@ func runSuite1b(args []string) error {
 	}
 	vs, err := gridVariants(strings.Split(*variants, ","), *restartSweep, *graceSweep)
 	if err != nil {
+		return err
+	}
+	if vs, err = movesVariants(vs, *movesSweep); err != nil {
 		return err
 	}
 	if vs, err = idleVariants(vs, *idleSweep); err != nil {
