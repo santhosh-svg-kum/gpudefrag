@@ -101,6 +101,6 @@ Task 2c from week 1 stays open: it needs a `make suite1a` re-run on hardware tha
 - [x] 2. Flag defaults table test: a test that every flag documented with "(default X)" in README.md or docs/RESULTS.md has that default in the registered flag set.
 - [x] 3. Replay summary: `gpudefrag-sim replay` prints a final line with counts of OPTIMAL/FEASIBLE/other statuses and the mean objective. Formatting tests.
 - [x] 4. Idle-release sweep: `-provision-idle-release-sweep` (comma list) running suite 1b once per value into one table. Tests on parsing and table layout.
-- [ ] 5. Max-moves sweep: `-max-moves-sweep` (comma list) analogous to `-restart-sweep`. Tests on parsing and table layout.
+- [x] 5. Max-moves sweep: `-max-moves-sweep` (comma list) analogous to `-restart-sweep`. Tests on parsing and table layout.
 - [ ] 6. KWOK scaffolding: add a fake Reserve mapping test that rejects a hint pointing at a node that no longer fits, per the KWOK note. No cluster needed.
 - [ ] 7. Pattern-cache stats: expose hit/miss counts from the pattern cache in `mip.Stats` and print them in the suite 1a report when the cache is on. Tests.
