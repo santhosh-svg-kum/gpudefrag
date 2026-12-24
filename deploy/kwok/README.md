@@ -10,7 +10,10 @@ design is in [docs/design/notes/2026-12-09-kwok-v2.md](../../docs/design/notes/2
   - `Score(pod, node)`: 100 for the node the batch chose, 0 for every other
     node, for undecided pods, and for ambiguous (duplicate) node names;
   - `GPUAnnotation(pod)`: the comma-separated GPU indices the fake device
-    plugin would read from a pod annotation.
+    plugin would read from a pod annotation;
+  - `Reserve(cluster, pod, node)`: re-checks a hint against the live cluster
+    and rejects it if the node no longer fits, a chosen GPU no longer has the
+    share free, or the node differs from the decision; binds on success.
 - `score_test.go`: tests pinning that mapping.
 
 ## Not here yet
