@@ -94,6 +94,8 @@ type runSummary struct {
 	NoSolution    int                      `json:"timeout_no_solution_batches,omitempty"`
 	StatusOther   int                      `json:"other_status_fallback_batches,omitempty"`
 	ByHint        map[string]mip.HintStats `json:"by_hint,omitempty"`
+	CacheHits     int                      `json:"pattern_cache_hits,omitempty"`
+	CacheMisses   int                      `json:"pattern_cache_misses,omitempty"`
 	WallS         float64                  `json:"wall_s"`
 }
 
@@ -213,6 +215,7 @@ func runSuite1a(args []string) error {
 					s.Solved, s.BudgetHit = pl.Stats.Solved, pl.Stats.BudgetHit
 					s.NoSolution, s.StatusOther = pl.Stats.NoSolution, pl.Stats.StatusOther
 					s.ByHint = pl.Stats.ByHint
+					s.CacheHits, s.CacheMisses = pl.Stats.CacheHits, pl.Stats.CacheMisses
 				}
 				results[j.v.Name] = append(results[j.v.Name], s)
 				fmt.Fprintf(os.Stderr, "  %-28s seed %d: final %.2f%% (%.0fs)\n", j.v.Name, j.seed, s.FinalAlloc, s.WallS)
@@ -245,6 +248,7 @@ func runSuite1a(args []string) error {
 		report += budgetSweepSection(vs, results)
 	}
 	report += profileSection(vs, results, *profileBatches)
+	report += cacheSection(vs, results)
 	if *showBuildShare {
 		report += buildShareSection(vs, results, *buildShareThreshold)
 	}
@@ -527,6 +531,29 @@ func breakdownSection(vs []variant, results map[string][]runSummary) string {
 			fmt.Fprintf(&b, " %.0f / %.0f |", agg[k].P50, agg[k].P99)
 		}
 		b.WriteString("\n")
+	}
+	return b.String()
+}
+
+// cacheSection reports the pattern-cache hit rate per variant, summed over
+// seeds. Empty when no variant did a cache lookup.
+func cacheSection(vs []variant, results map[string][]runSummary) string {
+	var b strings.Builder
+	for _, v := range vs {
+		var hits, misses int
+		for _, r := range results[v.Name] {
+			hits += r.CacheHits
+			misses += r.CacheMisses
+		}
+		if hits+misses == 0 {
+			continue
+		}
+		if b.Len() == 0 {
+			fmt.Fprintf(&b, "\n## Pattern cache\n\n")
+			fmt.Fprintf(&b, "Per-node pattern lookups summed over seeds; a hit reuses patterns for a node with the same resource state and candidate pod shapes.\n\n")
+			fmt.Fprintf(&b, "| variant | hits / lookups | hit rate |\n|---|---|---|\n")
+		}
+		fmt.Fprintf(&b, "| %s | %d / %d | %.1f%% |\n", v.Name, hits, hits+misses, 100*float64(hits)/float64(hits+misses))
 	}
 	return b.String()
 }

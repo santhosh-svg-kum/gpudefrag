@@ -39,6 +39,10 @@ type Stats struct {
 	RPCWall     []time.Duration
 	SolverWall  []time.Duration
 	SearchWall  []time.Duration // CP-SAT search only; SolverWall - SearchWall is model build
+	// Pattern-cache lookups made by pattern generation (one per node per
+	// batch, including speculative Pipeline prefetches): answered from the
+	// cache or generated.
+	CacheHits, CacheMisses int
 	// Solved counts solves that returned a usable status (OPTIMAL or
 	// FEASIBLE); BudgetHit counts those not proven optimal (FEASIBLE), i.e.
 	// the time limit stopped the search.
@@ -462,6 +466,13 @@ func (pl *Placer) patternsN(workers int, c *sim.Cluster, pods []model.Pod, nodes
 	}
 	per := make([][]*pb.Pattern, len(nodes))
 	cache := pl.batchCache()
+	var hits, misses atomic.Int64
+	defer func() {
+		pl.mu.Lock()
+		pl.Stats.CacheHits += int(hits.Load())
+		pl.Stats.CacheMisses += int(misses.Load())
+		pl.mu.Unlock()
+	}()
 	one := func(k int) {
 		n := nodes[k]
 		var here []int
@@ -471,7 +482,13 @@ func (pl *Placer) patternsN(workers int, c *sim.Cluster, pods []model.Pod, nodes
 			}
 		}
 		var out []*pb.Pattern
-		for _, p := range cache.gen(c, n, here, pods, pl.objective(), size, limit) {
+		ps, hit := cache.lookup(c, n, here, pods, pl.objective(), size, limit)
+		if hit {
+			hits.Add(1)
+		} else {
+			misses.Add(1)
+		}
+		for _, p := range ps {
 			out = append(out, toPB(p))
 		}
 		// The hint's own pattern for this node keeps FGD's answer reachable.
