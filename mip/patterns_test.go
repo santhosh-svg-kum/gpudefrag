@@ -300,3 +300,26 @@ func TestPipelineNeedsCrossBatchCache(t *testing.T) {
 		t.Fatal("NextBatch must not be consulted without CrossBatchCache")
 	}
 }
+
+func TestPatternCacheStats(t *testing.T) {
+	c, pods, typ, _, cands := manyNodeFixture(12)
+	nodes := make([]int, 12)
+	for i := range nodes {
+		nodes[i] = i
+	}
+	pl := &Placer{Typical: typ, CrossBatchCache: true}
+	pl.patternsN(1, c, pods, nodes, cands, nil)
+	s := pl.Stats
+	if s.CacheHits+s.CacheMisses != len(nodes) || s.CacheMisses == 0 {
+		t.Fatalf("first batch: hits %d misses %d, want %d lookups with some misses", s.CacheHits, s.CacheMisses, len(nodes))
+	}
+	m1 := s.CacheMisses
+	pl.patternsN(1, c, pods, nodes, cands, nil)
+	s = pl.Stats
+	if s.CacheMisses != m1 || s.CacheHits+s.CacheMisses != 2*len(nodes) {
+		t.Fatalf("second batch must be all hits: hits %d misses %d (was %d misses)", s.CacheHits, s.CacheMisses, m1)
+	}
+	if int64(s.CacheHits) != pl.cache.hits.Load() {
+		t.Fatalf("Stats hits %d != cache hits %d", s.CacheHits, pl.cache.hits.Load())
+	}
+}

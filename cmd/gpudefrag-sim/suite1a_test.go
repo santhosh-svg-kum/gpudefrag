@@ -232,3 +232,21 @@ func TestBuildShareGate(t *testing.T) {
 		t.Error("gate column must be absent when threshold is 0")
 	}
 }
+
+func TestCacheSection(t *testing.T) {
+	vs := []variant{{Name: "FGD"}, {Name: "g"}}
+	res := map[string][]runSummary{
+		"FGD": {{Seed: 1}},
+		"g":   {{Seed: 1, CacheHits: 30, CacheMisses: 10}, {Seed: 2, CacheHits: 20, CacheMisses: 40}},
+	}
+	rep := cacheSection(vs, res)
+	if !strings.Contains(rep, "| g | 50 / 100 | 50.0% |") {
+		t.Fatalf("bad cache section:\n%s", rep)
+	}
+	if strings.Contains(rep, "| FGD |") {
+		t.Fatalf("FGD has no cache:\n%s", rep)
+	}
+	if cacheSection(vs[:1], res) != "" {
+		t.Fatal("section must be empty without lookups")
+	}
+}

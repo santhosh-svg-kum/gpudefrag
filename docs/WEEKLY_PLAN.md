@@ -103,4 +103,16 @@ Task 2c from week 1 stays open: it needs a `make suite1a` re-run on hardware tha
 - [x] 4. Idle-release sweep: `-provision-idle-release-sweep` (comma list) running suite 1b once per value into one table. Tests on parsing and table layout.
 - [x] 5. Max-moves sweep: `-max-moves-sweep` (comma list) analogous to `-restart-sweep`. Tests on parsing and table layout.
 - [x] 6. KWOK scaffolding: add a fake Reserve mapping test that rejects a hint pointing at a node that no longer fits, per the KWOK note. No cluster needed.
-- [ ] 7. Pattern-cache stats: expose hit/miss counts from the pattern cache in `mip.Stats` and print them in the suite 1a report when the cache is on. Tests.
+- [x] 7. Pattern-cache stats: expose hit/miss counts from the pattern cache in `mip.Stats` and print them in the suite 1a report when the cache is on. Tests.
+
+## Week 10
+
+Task 2c from week 1 stays open: it needs a `make suite1a` re-run on hardware that reproduces the published table.
+
+- [ ] 1. Cache flags in the sim: `-cross-batch-cache` and `-cache-max-entries` (defaults off / 20000, unchanged behavior) wired into the suite 1a placer, so the pattern-cache section can show a cross-batch hit rate. Flag-default and wiring tests.
+- [ ] 2. Pipeline flag in the sim: `-pipeline` (default off, requires `-cross-batch-cache`) wiring `Placer.Pipeline`/`NextBatch` in suite 1a. Test that a flag combination without the cache is rejected.
+- [ ] 3. Decomposition flag in the sim: expose the group-decomposition option as `-decompose` (default off) in suites 1a/1b. Flag-default and wiring tests.
+- [ ] 4. Gang-aware objective flag in the sim: expose the free-whole-nodes term as `-gang-free` (default off) in suite 2. Flag-default and wiring tests.
+- [ ] 5. Warm-start source report: print the `Stats.ByHint` split (fgd vs binpack, improved share) as a suite 1a report section when `-warm-start-best` is on. Formatting tests.
+- [ ] 6. Fallback reason table: per-variant breakdown of `Stats.Fallbacks` (rpc / status / invalid) in the suite 1a report. Formatting tests.
+- [ ] 7. Known-simplifications flag check for new flags: extend the docs flag test so every flag added in weeks 9-10 appears in README or RESULTS with its default. Write week 11 tasks from Future work.

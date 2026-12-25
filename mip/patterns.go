@@ -145,6 +145,12 @@ func (pc *patternCache) key(n *model.NodeRes, cand []int, pods []model.Pod, maxS
 
 // gen returns exactly what genPatterns would.
 func (pc *patternCache) gen(c *sim.Cluster, node int, cand []int, pods []model.Pod, typical []frag.TargetPod, maxSize, maxPatterns int) []pattern {
+	out, _ := pc.lookup(c, node, cand, pods, typical, maxSize, maxPatterns)
+	return out
+}
+
+// lookup is gen that also reports whether the answer came from the cache.
+func (pc *patternCache) lookup(c *sim.Cluster, node int, cand []int, pods []model.Pod, typical []frag.TargetPod, maxSize, maxPatterns int) ([]pattern, bool) {
 	k := pc.key(c.Nodes[node], cand, pods, maxSize, maxPatterns)
 	pos := make(map[int]int, len(cand))
 	for p, i := range cand {
@@ -152,13 +158,13 @@ func (pc *patternCache) gen(c *sim.Cluster, node int, cand []int, pods []model.P
 	}
 	if v, ok := pc.m.Load(k); ok {
 		pc.hits.Add(1)
-		return remapPatterns(v.([]pattern), node, cand, nil)
+		return remapPatterns(v.([]pattern), node, cand, nil), true
 	}
 	out := genPatterns(c, node, cand, pods, typical, maxSize, maxPatterns)
 	if _, loaded := pc.m.LoadOrStore(k, remapPatterns(out, node, nil, pos)); !loaded {
 		pc.size.Add(1)
 	}
-	return out
+	return out, false
 }
 
 // remapPatterns copies ps onto node. With pos set it rewrites batch indices to
