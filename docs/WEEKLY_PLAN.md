@@ -109,7 +109,7 @@ Task 2c from week 1 stays open: it needs a `make suite1a` re-run on hardware tha
 
 Task 2c from week 1 stays open: it needs a `make suite1a` re-run on hardware that reproduces the published table.
 
-- [ ] 1. Cache flags in the sim: `-cross-batch-cache` and `-cache-max-entries` (defaults off / 20000, unchanged behavior) wired into the suite 1a placer, so the pattern-cache section can show a cross-batch hit rate. Flag-default and wiring tests.
+- [x] 1. Cache flags in the sim: `-cross-batch-cache` and `-cache-max-entries` (defaults off / 20000, unchanged behavior) wired into the suite 1a placer, so the pattern-cache section can show a cross-batch hit rate. Flag-default and wiring tests.
 - [ ] 2. Pipeline flag in the sim: `-pipeline` (default off, requires `-cross-batch-cache`) wiring `Placer.Pipeline`/`NextBatch` in suite 1a. Test that a flag combination without the cache is rejected.
 - [ ] 3. Decomposition flag in the sim: expose the group-decomposition option as `-decompose` (default off) in suites 1a/1b. Flag-default and wiring tests.
 - [ ] 4. Gang-aware objective flag in the sim: expose the free-whole-nodes term as `-gang-free` (default off) in suite 2. Flag-default and wiring tests.
