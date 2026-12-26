@@ -116,7 +116,11 @@ func runSuite1a(args []string) error {
 	buildShareThreshold := fs.Float64("build-share-threshold", 0, "with -build-share: print PASS/FAIL per variant for mean build share >= this fraction (0 = off); the first gate in docs/design/notes/2026-12-03-model-build-in-go.md")
 	showBuildShare := fs.Bool("build-share", false, "add a section with the share of solver wall time spent building the CP-SAT model (gate for moving model build to Go)")
 	recordDir := fs.String("record-requests", "", "if set, write every PlaceRequest sent to the solver into this directory as binary proto files (for replay against solver variants)")
+	cache := registerCacheFlags(fs)
 	fs.Parse(args)
+	if err := cache.validate(); err != nil {
+		return err
+	}
 	if *profileBatches < 0 {
 		return fmt.Errorf("-profile-batches must be >= 0, got %d", *profileBatches)
 	}
@@ -192,6 +196,7 @@ func runSuite1a(args []string) error {
 				var pl *mip.Placer
 				if strings.HasPrefix(j.v.Name, "gpudefrag") {
 					pl = &mip.Placer{Solver: client, Typical: typical, K: j.v.K, TimeLimit: j.v.Limit, Deterministic: true, Workers: cpWorkers, IdleWeight: j.v.Idle, WarmStartBest: j.v.Warm}
+					cache.apply(pl)
 					cfg.Placer, cfg.Batch = pl, j.v.Batch
 				}
 				r, err := calib.RunDetailed(cfg)
