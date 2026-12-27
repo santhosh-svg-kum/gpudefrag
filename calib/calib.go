@@ -47,6 +47,13 @@ type BatchPlacer interface {
 	PlaceBatch(c *sim.Cluster, pods []model.Pod) []bool
 }
 
+// LookaheadPlacer is an optional BatchPlacer extension: Run calls SetNext with
+// the batch that follows the one about to be placed (empty for the last), so a
+// placer can prepare for it. It must not change decisions.
+type LookaheadPlacer interface {
+	SetNext(next []model.Pod)
+}
+
 // Result is one run's samples plus how many pods (and GPU milli) never placed.
 type Result struct {
 	Samples     []Sample
@@ -87,6 +94,9 @@ func RunDetailed(cfg RunConfig) (Result, error) {
 		b := pods[lo:min(lo+batch, len(pods))]
 		for _, p := range b {
 			arrived += p.Res.TotalMilliGpu()
+		}
+		if la, ok := placer.(LookaheadPlacer); ok {
+			la.SetNext(pods[min(lo+batch, len(pods)):min(lo+2*batch, len(pods))])
 		}
 		for i, ok := range placer.PlaceBatch(c, b) {
 			if !ok {

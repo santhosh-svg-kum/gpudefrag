@@ -323,3 +323,17 @@ func TestPatternCacheStats(t *testing.T) {
 		t.Fatalf("Stats hits %d != cache hits %d", s.CacheHits, pl.cache.hits.Load())
 	}
 }
+
+func TestSetNextFeedsNextBatch(t *testing.T) {
+	pl := &Placer{}
+	pl.SetNext(nil)
+	if pl.NextBatch == nil || pl.NextBatch() != nil {
+		t.Fatal("empty next batch must give nil requests")
+	}
+	pods := []model.Pod{{Name: "a"}, {Name: "b"}}
+	pl.SetNext(pods)
+	reqs := pl.NextBatch()
+	if len(reqs) != 2 || len(reqs[1].Pods) != 1 || reqs[1].Pods[0].Name != "b" {
+		t.Fatalf("got %+v", reqs)
+	}
+}

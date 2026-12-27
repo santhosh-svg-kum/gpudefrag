@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/santhosh-svg-kum/gpudefrag/model"
+	"github.com/santhosh-svg-kum/gpudefrag/sim"
 )
 
 func TestDiscretize(t *testing.T) {
@@ -181,5 +182,37 @@ func TestTracePlacementsDeterministic(t *testing.T) {
 		if len(f) != 3 || (f[1] != "a" && f[1] != "b" && f[1] != "") {
 			t.Fatalf("bad row %q", l)
 		}
+	}
+}
+
+type lookaheadRec struct {
+	sizes []int
+}
+
+func (r *lookaheadRec) PlaceBatch(c *sim.Cluster, pods []model.Pod) []bool {
+	return make([]bool, len(pods))
+}
+func (r *lookaheadRec) SetNext(next []model.Pod) { r.sizes = append(r.sizes, len(next)) }
+
+func TestRunTellsPlacerTheNextBatch(t *testing.T) {
+	nodes := []*model.NodeRes{model.NewNode("a", 64000, 1<<20, 2, ""), model.NewNode("b", 64000, 1<<20, 2, "")}
+	var pods []model.Pod
+	for i := 0; i < 10; i++ {
+		pods = append(pods, model.Pod{Name: "p" + itoa(i), Res: model.PodRes{MilliCPU: 1000, MemMiB: 1, GpuNum: 1, GpuMilli: int64(100 + 80*i)}})
+	}
+	rec := &lookaheadRec{}
+	if _, err := Run(RunConfig{Nodes: nodes, Pods: pods, Seed: 1, Ratio: 1.3, Placer: rec, Batch: 4}); err != nil {
+		t.Fatal(err)
+	}
+	if len(rec.sizes) < 2 {
+		t.Fatalf("want several batches, got %v", rec.sizes)
+	}
+	for i, n := range rec.sizes[:len(rec.sizes)-1] {
+		if n == 0 {
+			t.Fatalf("batch %d: empty lookahead before the last batch: %v", i, rec.sizes)
+		}
+	}
+	if rec.sizes[len(rec.sizes)-1] != 0 {
+		t.Fatalf("last batch must see no next batch: %v", rec.sizes)
 	}
 }
