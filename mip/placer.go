@@ -147,6 +147,16 @@ func (pl *Placer) PlaceBatch(c *sim.Cluster, pods []model.Pod) []bool {
 	return placed
 }
 
+// SetNext makes NextBatch return next as single-pod requests (nil when empty),
+// so calib.Run can feed Pipeline the batch that follows the current one.
+func (pl *Placer) SetNext(next []model.Pod) {
+	var reqs []Request
+	for _, p := range next {
+		reqs = append(reqs, Request{Pods: []model.Pod{p}})
+	}
+	pl.NextBatch = func() []Request { return reqs }
+}
+
 // Request is one job to place: a single pod, or a gang placed all-or-nothing
 // (Local: within one topology domain).
 type Request struct {
