@@ -117,6 +117,7 @@ func runSuite1a(args []string) error {
 	showBuildShare := fs.Bool("build-share", false, "add a section with the share of solver wall time spent building the CP-SAT model (gate for moving model build to Go)")
 	recordDir := fs.String("record-requests", "", "if set, write every PlaceRequest sent to the solver into this directory as binary proto files (for replay against solver variants)")
 	cache := registerCacheFlags(fs)
+	decompose := registerDecomposeFlag(fs)
 	fs.Parse(args)
 	if err := cache.validate(); err != nil {
 		return err
@@ -197,6 +198,7 @@ func runSuite1a(args []string) error {
 				if strings.HasPrefix(j.v.Name, "gpudefrag") {
 					pl = &mip.Placer{Solver: client, Typical: typical, K: j.v.K, TimeLimit: j.v.Limit, Deterministic: true, Workers: cpWorkers, IdleWeight: j.v.Idle, WarmStartBest: j.v.Warm}
 					cache.apply(pl)
+					decompose.apply(pl)
 					cfg.Placer, cfg.Batch = pl, j.v.Batch
 				}
 				r, err := calib.RunDetailed(cfg)

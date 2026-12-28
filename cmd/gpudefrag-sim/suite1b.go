@@ -69,6 +69,7 @@ func runSuite1b(args []string) error {
 	budgetMs := fs.Int("solver-budget-ms", defaultBudgetMs, "CP-SAT time limit per batch in ms for gpudefrag variants")
 	objW := fs.Float64("obj-gpu-weight", 1, "gpudefrag objective: GPU weight for typical classes (FGD gpuResWeight); 0 = FGD's count weighting")
 	idle := fs.Float64("idle-weight", -1, "gpudefrag penalty (milli-GPU) for opening an idle node; <0 lexicographic, 0 off")
+	decompose := registerDecomposeFlag(fs)
 	warmBest := fs.Bool("warm-best", false, "gpudefrag warm-starts from the better of FGD and Binpack placements (default: FGD only)")
 	parallel := fs.Int("parallel", 5, "concurrent runs")
 	solverDir := fs.String("solver-dir", "solver", "python solver project")
@@ -157,6 +158,7 @@ func runSuite1b(args []string) error {
 				switch name {
 				case "gpudefrag":
 					pl = &mip.Placer{Solver: client, Typical: typical, K: 16, TimeLimit: time.Duration(*budgetMs) * time.Millisecond, Deterministic: true, Workers: cpWorkers, IdleWeight: *idle, ObjectiveTypical: objTypical, WarmStartBest: *warmBest}
+					decompose.apply(pl)
 					cfg.Decider = pl
 				default:
 					pol, err := sched.New(name, typical)
