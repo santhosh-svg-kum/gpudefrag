@@ -109,7 +109,7 @@ func runSuite2(args []string) error {
 	idle := fs.Float64("idle-weight", -1, "gpudefrag penalty (milli-GPU) for opening an idle node; <0 lexicographic, 0 off")
 	warmBest := fs.Bool("warm-best", false, "gpudefrag warm-starts from the better of FGD and Binpack placements (default: FGD only)")
 	gangWeight := fs.Float64("gang-weight", 0, "milli-GPU of fragmentation traded per unit of free-whole-node-per-domain score when comparing candidate placements (0 = off)")
-	gangFree := fs.Bool("gang-free", false, "gpudefrag breaks batch-objective ties toward placements that keep free whole nodes concentrated per topology domain (default off)")
+	gangFree := registerGangFreeFlag(fs)
 	parallel := fs.Int("parallel", 4, "concurrent runs")
 	solverDir := fs.String("solver-dir", "solver", "python solver project")
 	solverProcs := fs.Int("solver-procs", 1, "solver processes to start locally (requests are round-robined)")
@@ -196,7 +196,8 @@ func runSuite2(args []string) error {
 				name, defrag := strings.CutSuffix(vname, "+defrag")
 				var pl *mip.Placer
 				if name == "gpudefrag" {
-					pl = &mip.Placer{Solver: client, Typical: typical, K: 16, TimeLimit: time.Duration(*budgetMs) * time.Millisecond, Deterministic: true, Workers: cpWorkers, IdleWeight: *idle, ObjectiveTypical: objTypical, WarmStartBest: *warmBest, GangFree: *gangFree, GangWeight: *gangWeight}
+					pl = &mip.Placer{Solver: client, Typical: typical, K: 16, TimeLimit: time.Duration(*budgetMs) * time.Millisecond, Deterministic: true, Workers: cpWorkers, IdleWeight: *idle, ObjectiveTypical: objTypical, WarmStartBest: *warmBest, GangWeight: *gangWeight}
+					gangFree.apply(pl)
 					cfg.Decider = pl
 				} else {
 					pol, err := sched.New(name, typical)
@@ -262,7 +263,7 @@ func runSuite2(args []string) error {
 		weeks = append(weeks, st.Start.Add(time.Duration(s)*time.Second).Format("2006-01-02"))
 	}
 	desc := fmt.Sprintf("Helios %s backtest: %d nodes x 8 GPUs, synthetic topology domains of %d nodes (gangs of <= %d pods must stay in one domain). Real submit times and durations; windows = the %d busiest weeks by submitted GPU-hours (starting %s), each after 3 days of warm-up replay. Dropped rows: %d CPU-only, %d uneven gangs, %d zero-duration",
-		*cluster, len(nodes), *domainSize, *domainSize, len(starts), strings.Join(weeks, ", "), st.CPUOnly, st.Uneven, st.ZeroDuration) + solverNote(*solverProcs, *budgetMs) + suite2GangNote(*gangFree)
+		*cluster, len(nodes), *domainSize, *domainSize, len(starts), strings.Join(weeks, ", "), st.CPUOnly, st.Uneven, st.ZeroDuration) + solverNote(*solverProcs, *budgetMs) + suite2GangNote(*gangFree.on)
 	report := suite2Report(vs, cs, runs, desc)
 	fmt.Print(report)
 	return os.WriteFile(filepath.Join(*out, "report.md"), []byte(report), 0o644)
