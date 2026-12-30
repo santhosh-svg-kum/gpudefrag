@@ -250,3 +250,22 @@ func TestCacheSection(t *testing.T) {
 		t.Fatal("section must be empty without lookups")
 	}
 }
+
+func TestFallbackSection(t *testing.T) {
+	vs := []variant{{Name: "FGD"}, {Name: "g"}, {Name: "h"}}
+	res := map[string][]runSummary{
+		"FGD": {{Seed: 1}},
+		"g":   {{Seed: 1, Fallbacks: map[string]int{"rpc": 1, "status": 4}}, {Seed: 2, Fallbacks: map[string]int{"status": 2, "invalid": 3}}},
+		"h":   {{Seed: 1, Fallbacks: map[string]int{}}},
+	}
+	rep := fallbackSection(vs, res)
+	if !strings.Contains(rep, "| g | 1 | 6 | 3 | 10 |") {
+		t.Fatalf("bad row:\n%s", rep)
+	}
+	if strings.Contains(rep, "| h |") || strings.Contains(rep, "| FGD |") {
+		t.Fatalf("variants without fallbacks must be omitted:\n%s", rep)
+	}
+	if fallbackSection(vs[:1], res) != "" {
+		t.Fatal("expected empty section")
+	}
+}

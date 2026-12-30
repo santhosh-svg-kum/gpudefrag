@@ -113,6 +113,6 @@ Task 2c from week 1 stays open: it needs a `make suite1a` re-run on hardware tha
 - [x] 2. Pipeline flag in the sim: `-pipeline` (default off, requires `-cross-batch-cache`) wiring `Placer.Pipeline`/`NextBatch` in suite 1a. Test that a flag combination without the cache is rejected.
 - [x] 3. Decomposition flag in the sim: expose the group-decomposition option as `-decompose` (default off) in suites 1a/1b. Flag-default and wiring tests.
 - [x] 4. Gang-aware objective flag in the sim: expose the free-whole-nodes term as `-gang-free` (default off) in suite 2. Flag-default and wiring tests.
-- [ ] 5. Warm-start source report: print the `Stats.ByHint` split (fgd vs binpack, improved share) as a suite 1a report section when `-warm-start-best` is on. Formatting tests.
-- [ ] 6. Fallback reason table: per-variant breakdown of `Stats.Fallbacks` (rpc / status / invalid) in the suite 1a report. Formatting tests.
+- [x] 5. Warm-start source report: print the `Stats.ByHint` split (fgd vs binpack, improved share) as a suite 1a report section when `-warm-start-best` is on. Formatting tests. (Already shipped in #25 as `hintSection`; ticked here.)
+- [x] 6. Fallback reason table: per-variant breakdown of `Stats.Fallbacks` (rpc / status / invalid) in the suite 1a report. Formatting tests.
 - [ ] 7. Known-simplifications flag check for new flags: extend the docs flag test so every flag added in weeks 9-10 appears in README or RESULTS with its default. Write week 11 tasks from Future work.
