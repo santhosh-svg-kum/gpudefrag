@@ -304,6 +304,7 @@ func suite1aReport(vs []variant, results map[string][]runSummary, lo, hi int64, 
 	b.WriteString(breakdownSection(vs, results))
 	b.WriteString(budgetSection(vs, results))
 	b.WriteString(hintSection(vs, results))
+	b.WriteString(fallbackSection(vs, results))
 	return b.String()
 }
 
@@ -631,4 +632,30 @@ func pctl(d []time.Duration, q float64) float64 {
 	s := append([]time.Duration(nil), d...)
 	sort.Slice(s, func(a, b int) bool { return s[a] < s[b] })
 	return float64(s[min(len(s)-1, int(q*float64(len(s))))].Microseconds()) / 1000
+}
+
+// fallbackSection reports, per solver variant, why batches fell back to the
+// warm-start hint (rpc, status, invalid), summed over seeds. Empty when no
+// variant fell back.
+func fallbackSection(vs []variant, results map[string][]runSummary) string {
+	var b strings.Builder
+	for _, v := range vs {
+		tot := map[string]int{}
+		for _, r := range results[v.Name] {
+			for k, n := range r.Fallbacks {
+				tot[k] += n
+			}
+		}
+		n := tot["rpc"] + tot["status"] + tot["invalid"]
+		if n == 0 {
+			continue
+		}
+		if b.Len() == 0 {
+			fmt.Fprintf(&b, "\n## Fallback reasons\n\n")
+			fmt.Fprintf(&b, "Batches that kept the warm-start hint, by reason, over all seeds: the solver RPC failed (rpc), the solver returned no usable status (status; see the budget table for the split), or its answer failed validation (invalid).\n\n")
+			fmt.Fprintf(&b, "| variant | rpc | status | invalid | total |\n|---|---|---|---|---|\n")
+		}
+		fmt.Fprintf(&b, "| %s | %d | %d | %d | %d |\n", v.Name, tot["rpc"], tot["status"], tot["invalid"], n)
+	}
+	return b.String()
 }
