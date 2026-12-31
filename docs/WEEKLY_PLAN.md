@@ -115,4 +115,16 @@ Task 2c from week 1 stays open: it needs a `make suite1a` re-run on hardware tha
 - [x] 4. Gang-aware objective flag in the sim: expose the free-whole-nodes term as `-gang-free` (default off) in suite 2. Flag-default and wiring tests.
 - [x] 5. Warm-start source report: print the `Stats.ByHint` split (fgd vs binpack, improved share) as a suite 1a report section when `-warm-start-best` is on. Formatting tests. (Already shipped in #25 as `hintSection`; ticked here.)
 - [x] 6. Fallback reason table: per-variant breakdown of `Stats.Fallbacks` (rpc / status / invalid) in the suite 1a report. Formatting tests.
-- [ ] 7. Known-simplifications flag check for new flags: extend the docs flag test so every flag added in weeks 9-10 appears in README or RESULTS with its default. Write week 11 tasks from Future work.
+- [x] 7. Known-simplifications flag check for new flags: extend the docs flag test so every flag added in weeks 9-10 appears in README or RESULTS with its default. Write week 11 tasks from Future work.
+
+## Week 11
+
+Task 2c from week 1 stays open: it needs a `make suite1a` re-run on hardware that reproduces the published table.
+
+- [ ] 1. Model-build in Go, part 1: a pure Go function that builds the pattern-selection model (variables, per-node one-hot, pod-cover constraints) as a plain struct, per docs/design/notes/2026-12-03-model-build-in-go.md. Unit tests on a 2-node, 3-pod batch with hand-checked counts. No solver call yet.
+- [ ] 2. Model-build in Go, part 2: a Go-side evaluator that scores a candidate assignment against the part 1 model and agrees with `mip.evaluate` on random assignments. Property-style test with a fixed seed.
+- [ ] 3. Replay golden for the solver: record one tiny `PlaceRequest`, commit its expected CP-SAT status and objective, and test via `solver/` pytest that a regression changes it.
+- [ ] 4. Elastic-mode note follow-up: list in docs/design/notes/2026-11-17-elastic-mode.md the exact `timed` hooks needed to merge defrag and provisioning, and a test pinning the current `DefragConfig` fields so a later change is deliberate.
+- [ ] 5. KWOK scaffolding: a fake Filter-call test that rejects nodes lacking the hinted GPU count, per docs/design/notes/2026-12-09-kwok-v2.md. No cluster needed.
+- [ ] 6. Pattern-cache hit-rate report: print the cross-batch hit rate per variant in the suite 1a report when `-cross-batch-cache` is on. Formatting tests.
+- [ ] 7. Docs consistency: a test that every `make` target named in README.md or docs/RESULTS.md exists in the Makefile. Write week 12 tasks from Future work.
