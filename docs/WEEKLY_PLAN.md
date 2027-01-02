@@ -122,7 +122,7 @@ Task 2c from week 1 stays open: it needs a `make suite1a` re-run on hardware tha
 Task 2c from week 1 stays open: it needs a `make suite1a` re-run on hardware that reproduces the published table.
 
 - [x] 1. Model-build in Go, part 1: a pure Go function that builds the pattern-selection model (variables, per-node one-hot, pod-cover constraints) as a plain struct, per docs/design/notes/2026-12-03-model-build-in-go.md. Unit tests on a 2-node, 3-pod batch with hand-checked counts. No solver call yet.
-- [ ] 2. Model-build in Go, part 2: a Go-side evaluator that scores a candidate assignment against the part 1 model and agrees with `mip.evaluate` on random assignments. Property-style test with a fixed seed.
+- [x] 2. Model-build in Go, part 2: a Go-side evaluator that scores a candidate assignment against the part 1 model and agrees with `mip.evaluate` on random assignments. Property-style test with a fixed seed.
 - [ ] 3. Replay golden for the solver: record one tiny `PlaceRequest`, commit its expected CP-SAT status and objective, and test via `solver/` pytest that a regression changes it.
 - [ ] 4. Elastic-mode note follow-up: list in docs/design/notes/2026-11-17-elastic-mode.md the exact `timed` hooks needed to merge defrag and provisioning, and a test pinning the current `DefragConfig` fields so a later change is deliberate.
 - [ ] 5. KWOK scaffolding: a fake Filter-call test that rejects nodes lacking the hinted GPU count, per docs/design/notes/2026-12-09-kwok-v2.md. No cluster needed.

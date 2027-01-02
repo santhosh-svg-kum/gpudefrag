@@ -1,6 +1,10 @@
 package mip
 
-import "sort"
+import (
+	"sort"
+
+	"github.com/santhosh-svg-kum/gpudefrag/model"
+)
 
 // patVar is one Boolean variable of the pattern-selection model: choosing it
 // fills Node with Pods (batch indices) at exact fragmentation Frag.
@@ -41,4 +45,35 @@ func buildModel(pats []pattern) *patModel {
 		m.OneHot = append(m.OneHot, byNode[n])
 	}
 	return m
+}
+
+// score evaluates a selection against the model: sel[k] is the variable
+// chosen for Nodes[k]. It returns the placed weight (as weight() in
+// evaluate) and the summed fragmentation of the model's nodes, the same
+// quantities evaluate returns for the equivalent assignment. ok is false if
+// sel is not a feasible selection (wrong length, a variable outside its
+// node's one-hot, or a pod covered twice).
+func (m *patModel) score(sel []int, pods []model.Pod) (w int64, f float64, ok bool) {
+	if len(sel) != len(m.Nodes) {
+		return 0, 0, false
+	}
+	seen := map[int]bool{}
+	for k, v := range sel {
+		inSet := false
+		for _, u := range m.OneHot[k] {
+			inSet = inSet || u == v
+		}
+		if !inSet {
+			return 0, 0, false
+		}
+		f += m.Vars[v].Frag
+		for _, p := range m.Vars[v].Pods {
+			if seen[p] {
+				return 0, 0, false
+			}
+			seen[p] = true
+			w += weight(pods[p].Res)
+		}
+	}
+	return w, f, true
 }
